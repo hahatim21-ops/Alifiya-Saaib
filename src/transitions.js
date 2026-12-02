@@ -231,39 +231,91 @@ export async function portal(app) {
   s5.enter();
 }
 
-// ───────────────────────────────────────────────────────────── 5 → 6: the curtain falls
-export async function curtainDrop(app) {
+// ───────────────────────────────────────────────────────────── 5 ⇄ 6: one seamless scroll
+// The invitation and the curtain page (curtain set into the ballroom) sit one above the other like a
+// long page. One scroll glides between them; a finger drag scrubs the scroll and it settles with inertia.
+let scroll$ = null;
+function scrollSetup(app, from) {
+  if (scroll$) return scroll$;
   const s5 = app.scenes[5], s6 = app.scenes[6], s7 = app.scenes[7];
-  s5.tip.hide(0.2);
-  s7.reset();
-  s7.root.style.zIndex = 2;
-  s7.root.classList.add('on');
-  s5.root.style.zIndex = 3;
-  s6.reset();
-  s6.root.style.zIndex = 5;
-  s6.root.classList.add('on');
-  const r = s6.stripRect();
-  const d = config.timings.curtainDrop;
-  audio.play('swoosh', { volume: 0.8 });
-  const tl = gsap.timeline();
-  tl.fromTo(s5.root, { opacity: 1, y: 0 }, { opacity: 0, y: -L.fh * 0.03, duration: d * 0.9, ease: 'sine.inOut' }, 0);
-  if (reduced()) {
-    tl.fromTo(s6.root, { opacity: 0 }, { opacity: 1, duration: 0.8 }, 0);
+  if (from === 5) {
+    s7.reset(); s6.reset();
+    s7.root.style.zIndex = 2; s6.root.style.zIndex = 3; s5.root.style.zIndex = 4;
+    s7.root.classList.add('on'); s6.root.classList.add('on');
+    s5.tip.hide(0.2);
   } else {
-    tl.fromTo(s6.rig, { y: -(r.top + r.h + 30) }, { y: 0, duration: d * 0.72, ease: 'power2.in' }, 0);
-    tl.to(s6.rig, { y: -r.h * 0.06, duration: d * 0.13, ease: 'power1.out' }, d * 0.72);
-    tl.to(s6.rig, { y: 0, duration: d * 0.3, ease: 'bounce.out' }, d * 0.85);
+    s5.settle();
+    s5.root.style.zIndex = 4; s5.root.classList.add('on');
+    s6.tip.hide(0.2);
   }
-  await tl;
-  gsap.set(s6.root, { clearProps: 'opacity' });
-  s5.root.classList.remove('on');
-  gsap.set(s5.root, { clearProps: 'transform,filter,opacity' });
-  s5.leave(); s5.reset();
-  app.current = s6;
-  app.setBackdrop('s7');
-  app.busy = false;
-  s6.enter();
+  app.setBackdrop(from === 5 ? 's7' : 's5');
+  scrollMask(s5.root, true);
+  scroll$ = { p: from === 5 ? 0 : 1, s5, s6, s7 };
+  scrollApply(scroll$);
+  return scroll$;
 }
+const BLEND = 0.07; // the pages overlap by 7% and the invitation's lower edge fades into the ballroom
+function scrollApply(st) {
+  const H = L.fh;
+  gsap.set(st.s5.root, { y: -st.p * H });
+  gsap.set([st.s6.root, st.s7.root], { y: (1 - st.p) * (1 - BLEND) * H });
+}
+function scrollMask(el, on) {
+  const m = on ? `linear-gradient(180deg, #000 ${(1 - BLEND) * 100}%, transparent 100%)` : '';
+  el.style.webkitMaskImage = m; el.style.maskImage = m;
+}
+function scrollEnd(app, st, atCurtain) {
+  const { s5, s6, s7 } = st;
+  gsap.set([s5.root, s6.root, s7.root], { clearProps: 'transform' });
+  scrollMask(s5.root, false);
+  if (atCurtain) {
+    s5.root.classList.remove('on'); s5.leave(); s5.reset();
+    app.current = s6;
+    app.busy = false;
+    s6.enter();
+  } else {
+    s6.root.classList.remove('on'); s7.root.classList.remove('on'); s6.leave(); s7.leave();
+    app.current = s5;
+    app.busy = false;
+    s5.tip.show(0.2);
+  }
+  scroll$ = null;
+}
+const SCROLL_EASE = 'expo.out';
+export async function scrollDown(app) {
+  const st = scrollSetup(app, 5);
+  await gsap.to(st, { p: 1, duration: reduced() ? 0.5 : 1.25, ease: SCROLL_EASE, onUpdate: () => scrollApply(st) });
+  scrollEnd(app, st, true);
+}
+export async function scrollUp(app) {
+  app.busy = true;
+  const st = scrollSetup(app, 6);
+  await gsap.to(st, { p: 0, duration: reduced() ? 0.5 : 1.25, ease: SCROLL_EASE, onUpdate: () => scrollApply(st) });
+  scrollEnd(app, st, false);
+}
+/** Finger-scrubbed scroll from the invitation down to the curtain. */
+export function scrollDrag(app) {
+  let st = null;
+  return {
+    start() { if (app.busy || !app.ready[6] || !app.ready[7]) return false; app.busy = true; st = null; return true; },
+    move(dx, dy) {
+      if (!st) { if (dy > -6 || Math.abs(dx) > Math.abs(dy)) return; st = scrollSetup(app, 5); }
+      st.p = Math.max(0, Math.min(1, -dy / L.fh));
+      scrollApply(st);
+    },
+    end(dx, dy, vx, vy, e, cancelled) {
+      if (!st) {
+        app.busy = false;
+        if (!cancelled && dy > 60 && Math.abs(dy) > Math.abs(dx)) app.back();
+        return;
+      }
+      const go = st.p > 0.22 || vy < -0.3;
+      const s2 = st; st = null;
+      gsap.to(s2, { p: go ? 1 : 0, duration: 0.9, ease: SCROLL_EASE, onUpdate: () => scrollApply(s2), onComplete: () => scrollEnd(app, s2, go) });
+    },
+  };
+}
+export const curtainDrop = scrollDown;
 
 // ───────────────────────────────────────────────────────────── 6 → 7: the curtains part
 export function curtainOpening(app, tl, d) {

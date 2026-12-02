@@ -91,11 +91,11 @@ for (const [w, h] of sizes) {
     await wait(3500); await shot('s5-revealing');
     await wait(4500); await shot('s5-ready');
 
-    // ── 5 → 6 curtain drop
+    // ── 5 → 6 one seamless scroll down to the curtain
     await page.mouse.move(F.x + F.w / 2, F.y + F.h / 2);
     await page.mouse.wheel(0, 120);
     await startSlow(0.3);
-    await at(0.35, 'curtain-drop-start', 0.3); await at(0.75, 'curtain-drop-mid', 0.3); await at(1.05, 'curtain-drop-bounce', 0.3);
+    await at(0.12, 'scroll-start', 0.3); await at(0.3, 'scroll-mid', 0.3); await at(0.7, 'scroll-late', 0.3);
     await slow(1);
     await until(() => window.__app.current.id === 6);
     await wait(1800); await shot('s6-ready');

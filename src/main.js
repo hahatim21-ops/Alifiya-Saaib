@@ -34,6 +34,7 @@ const app = {
   debug: params.get('debug') === '1',
   timings: [],
   loaded: {},
+  ready: {},
 };
 window.__app = app; // handy for QA scripts
 app.gsap = gsap;
@@ -70,7 +71,7 @@ app.ensure = (id) => {
   if (!app.loaded[id]) {
     const s = app.scenes[id];
     const extra = s.extraRoots ? s.extraRoots() : [];
-    app.loaded[id] = Promise.all([s.root, ...extra].map(loadScene)).then(() => s.prepare && s.prepare());
+    app.loaded[id] = Promise.all([s.root, ...extra].map(loadScene)).then(() => s.prepare && s.prepare()).then(() => { app.ready[id] = true; });
   }
   return app.loaded[id];
 };
@@ -122,6 +123,20 @@ app.back = async () => {
   const cur = app.current;
   const pid = cur && PREV[cur.id];
   if (!pid || app.busy) return;
+  if (cur.id === 6) { T.scrollUp(app); return; }
+  if (cur.id === 7) {
+    app.busy = true;
+    fx.killAll();
+    const s6 = app.scenes[6], s7 = app.scenes[7];
+    s7.leave(); s7.reset();                 // the ballroom stays, its text and foil go
+    s6.reset(); s6.root.style.zIndex = 3; s6.root.classList.add('on');
+    s7.root.style.zIndex = 2;
+    gsap.set(s6.root, { opacity: 0 });
+    await gsap.to(s6.root, { opacity: 1, duration: config.timings.backFade, ease: 'sine.inOut' });
+    gsap.set(s6.root, { clearProps: 'opacity' });
+    app.current = s6; app.busy = false; s6.enter();
+    return;
+  }
   app.busy = true;
   app.mark('back → ' + pid);
   const prev = app.scenes[pid];
@@ -151,7 +166,7 @@ app.next = async () => {
   await app.ensure(nextId);
   if (nextId === 6) await app.ensure(7);
   app.mark(`${cur.id} → ${nextId}`);
-  const fn = { 4: T.pan, 5: T.portal, 6: T.curtainDrop, 7: T.curtainOpen, 8: T.doorsClose }[nextId];
+  const fn = { 4: T.pan, 5: T.portal, 6: T.scrollDown, 7: T.curtainOpen, 8: T.doorsClose }[nextId];
   await fn(app);
 };
 
@@ -204,6 +219,7 @@ function wire() {
       const s = app.current;
       if (!s || app.modal) return false;
       if (s.id === 3 && s.ready && !app.busy) drag = T.panDrag(app);
+      else if (s.id === 5 && !app.busy) drag = T.scrollDrag(app);
       else if ((s.id === 6 || s.id === 7) && s.drag && !app.busy) drag = s.drag;
       else return false;
       if (fx.completeAll()) { drag = null; return false; }
