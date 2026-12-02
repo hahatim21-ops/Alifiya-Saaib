@@ -17,19 +17,20 @@ export function createColumn(app) {
   const s5 = () => app.scenes[5], s6 = () => app.scenes[6], s7 = () => app.scenes[7];
 
   const col = {
-    active: false, wrap, cur: 0, target: 0, max: 0,
+    active: false, wrap, cur: 0, target: 0, max: 0, bandK: 1,   // bandK: 1 = curtain band open in the page, 0 = collapsed away
     pages: { p5: 0, band: 0, p7: 0, ph: 0, bh: 0, total: 0 },
   };
   let raf = 0, last = 0, overDown = 0, overUp = 0, restAt = 0, dragMode = null, dragStart = 0, listeners = new Set();
   col.onScroll = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 
+  let sizedFor = '';
   function setVars(root, w, h) {
     const st = root.style;
     st.setProperty('--bw', w + 'px'); st.setProperty('--bh', h + 'px');
     st.setProperty('--bx', '0px'); st.setProperty('--by', '0px'); st.setProperty('--u', w / 1080 + 'px');
   }
   function measure() {
-    const fw = L.fw, ph = fw * 16 / 9, bh = fw / CURTAIN_ASPECT;
+    const fw = L.fw, ph = fw * 16 / 9, full = fw / CURTAIN_ASPECT, bh = full * col.bandK;
     const p = col.pages;
     p.ph = ph; p.bh = bh; p.p5 = 0; p.band = ph; p.p7 = ph + bh; p.total = ph * 2 + bh;
     col.max = Math.max(0, p.total - L.fh);
@@ -43,7 +44,7 @@ export function createColumn(app) {
     place(s7().root, p.p7, ph);
     s5().root.style.zIndex = 3; s6().root.style.zIndex = 2; s7().root.style.zIndex = 1;
     inner.style.height = p.total + 'px';
-    s6().layoutBand && s6().layoutBand(fw, bh);
+    if (sizedFor !== fw + 'x' + L.fh) { s6().layoutBand && s6().layoutBand(fw, full); sizedFor = fw + 'x' + L.fh; }
     s5().layout && s5().layout();
     s7().layout && s7().layout();
   }
@@ -68,6 +69,7 @@ export function createColumn(app) {
 
   /** Enter scroll mode. at: 'top' | 'band' | 'bottom' | number (px). */
   col.enter = (at = 'top') => {
+    col.bandK = s6().state === 'closed' ? 1 : 0;
     if (!col.active) {
       [s5(), s6(), s7()].forEach((s) => { inner.appendChild(s.root); s.root.classList.add('on'); gsap.set(s.root, { clearProps: 'transform,opacity' }); });
       col.active = true;
@@ -96,6 +98,16 @@ export function createColumn(app) {
     gsap.set(wrap, { clearProps: 'opacity' });
     inner.style.transform = '';
     listeners.forEach((fn) => fn(col));
+  };
+  /** After the curtain parts: its slot folds away while the view glides down, so the invitation
+   *  flows straight into the date page. */
+  col.collapseBand = () => {
+    const from = col.cur;
+    gsap.to(col, { bandK: 0, duration: reduced() ? 0.3 : 1.2, ease: 'power2.inOut', onUpdate: () => {
+      measure();
+      col.target = Math.min(col.max, col.pages.p7);
+      void from;
+    }, onComplete: () => { measure(); col.target = Math.min(col.max, col.pages.p7); restAt = performance.now(); } });
   };
   col.scrollTo = (pos, dur = 1.1) => {
     col.target = Math.max(0, Math.min(col.max, pos));
@@ -141,7 +153,7 @@ export function createColumn(app) {
     col.target += dy; clamp();
     if (col.target === before) { restAt = 0; overscroll(dy > 0 ? 200 : -200); } else restAt = performance.now();
   };
-  // pointer: the curtain band may claim the gesture (pull the strings / scratch); otherwise it scrolls
+  // pointer: the curtain band may claim the gesture (pull the strings); otherwise it scrolls
   col.drag = {
     start(e) {
       if (!col.active || app.busy || app.modal) return false;

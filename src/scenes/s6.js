@@ -7,40 +7,17 @@ import { reduced } from '../core/textfx.js';
 import { lazyImg, el, hint } from './common.js';
 
 // The curtain band: one "page" of the scrolling column, exactly the shape of the curtain artwork
-// (shown whole, fitted to the width — like the reference). Behind the curtain is a little stage with a
-// gold scratch card holding the date. Pull the pearl strings to part the curtain, then scratch the gold.
-const t7 = config.text.s7;
-const DATE = ['day', 'th', 'year', 'month'];
+// (shown whole, fitted to the width — like the reference). Pull the pearl strings to part the curtain;
+// the page then glides straight on down to the date page.
 
 export function createS6(app) {
   const root = el('section', 'scene band', app.stage, { id: 's6', 'aria-label': 'Curtain' });
   root.style.overflow = 'hidden';
 
-  // stage behind the curtain: the ballroom, softly lit
+  // behind the curtain: the invitation's floor carries on, so the folding slot is invisible
   const stage = el('div', 'abs', root, { style: { inset: 0, overflow: 'hidden', background: '#efe2d3' } });
-  const bg = lazyImg(stage, 's7', 'abs');
-  Object.assign(bg.style, { left: 0, width: '100%', height: 'auto', filter: 'blur(1.5px) brightness(1.03)' });
-  el('div', 'abs', stage, { style: { inset: 0, background: 'radial-gradient(70% 80% at 50% 50%, rgba(255,246,236,.25), rgba(120,80,60,.28) 100%)' } });
-
-  // the date card (the artwork's own lettering for the date) with the scratchable gold foil over it
-  const card = el('div', 'abs', stage, { style: {
-    borderRadius: '18px', background: 'linear-gradient(180deg, rgba(255,250,243,.93), rgba(250,238,225,.93))',
-    boxShadow: '0 8px 24px rgba(80,45,25,.28), inset 0 0 0 2px #d8b979, inset 0 0 0 5px rgba(255,250,240,.9), inset 0 0 0 6px rgba(201,163,95,.7)',
-  } });
-  const dateBox = el('div', 'abs', card, { style: { inset: '14% 9%' } });
-  const t = (M.s7 && M.s7.text) || {};
-  const rs = DATE.map((n) => t[n]).filter(Boolean);
-  const U = rs.length ? [Math.min(...rs.map((r) => r[0])), Math.min(...rs.map((r) => r[1])), Math.max(...rs.map((r) => r[2])), Math.max(...rs.map((r) => r[3]))] : [0, 0, 1, 1];
-  const dateLayers = DATE.filter((n) => t[n]).map((n) => {
-    const r = t[n];
-    const d = el('div', 'abs', dateBox, { style: { left: (r[0] - U[0]) / (U[2] - U[0]) * 100 + '%', top: (r[1] - U[1]) / (U[3] - U[1]) * 100 + '%', width: (r[2] - r[0]) / (U[2] - U[0]) * 100 + '%', height: (r[3] - r[1]) / (U[3] - U[1]) * 100 + '%' } });
-    const i = lazyImg(d, `s7-t-${n}`, 'abs');
-    Object.assign(i.style, { inset: 0, width: '100%', height: '100%' });
-    return d;
-  });
-  const dateAspect = ((U[2] - U[0]) * 9) / ((U[3] - U[1]) * 16);
-  const foil = el('canvas', 'abs foil', card, { 'aria-label': 'Scratch to reveal the date', role: 'img', style: { inset: 0, width: '100%', height: '100%', borderRadius: '18px' } });
-  const fctx = foil.getContext('2d');
+  const bg = lazyImg(stage, 's5', 'abs');   // the invitation's marble floor, continuing from the page above
+  Object.assign(bg.style, { left: 0, width: '100%', height: 'auto' });
 
   // the curtain: the whole image, split at its centre seam into two drapes
   const halves = [0, 1].map((i) => {
@@ -55,80 +32,16 @@ export function createS6(app) {
 
   const tip = hint(config.text.s6.hint, 'down');
   tip.el.classList.add('dark');
-  const scratchTip = hint(t7.scratchHint);
 
   let W = 0, H = 0, k = 1, state = 'closed';
 
   // ── layout (called by the column with the band's size)
   function layoutBand(w, h) {
     W = w; H = h;
-    Object.assign(bg.style, { top: -(w * 16 / 9) * 0.12 + 'px' });
-    const ch = h * 0.7, cw = Math.min(w * 0.7, ch * dateAspect * 1.35 + 40);
-    Object.assign(card.style, { width: cw + 'px', height: ch + 'px', left: (w - cw) / 2 + 'px', top: (h - ch) / 2 + 'px' });
+    Object.assign(bg.style, { top: -(w * 16 / 9) + h + 'px' });
     k = Math.min(2, L.dpr);
     cv.width = Math.round(w * k); cv.height = Math.round(h * k);
-    if (state === 'closed' || state === 'open') paintFoil();
     initRopes();
-  }
-
-  // ── gold foil
-  let fw = 0, fh = 0, lastP = null, moves = 0, lastSfx = 0, foilDone = false;
-  function paintFoil() {
-    const cw = parseFloat(card.style.width) || 1, ch = parseFloat(card.style.height) || 1;
-    fw = foil.width = Math.round(cw * k); fh = foil.height = Math.round(ch * k);
-    const c = fctx;
-    c.globalCompositeOperation = 'source-over';
-    const r = Math.min(fh, fw) * 0.16;
-    const rr = (x, y, w, h) => { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); };
-    rr(0, 0, fw, fh); c.save(); c.clip();
-    const g = c.createLinearGradient(0, 0, fw, fh);
-    g.addColorStop(0, '#e8d3a2'); g.addColorStop(0.25, '#f7ebc8'); g.addColorStop(0.5, '#cfaa63'); g.addColorStop(0.75, '#f3e2b6'); g.addColorStop(1, '#c49a55');
-    c.fillStyle = g; c.fillRect(0, 0, fw, fh);
-    for (let i = 0; i < fw * fh / 90; i++) { c.fillStyle = Math.random() < 0.5 ? 'rgba(255,250,230,.35)' : 'rgba(120,85,30,.12)'; c.fillRect(Math.random() * fw, Math.random() * fh, k, k); }
-    for (let i = 0; i < 30; i++) {
-      const x = Math.random() * fw, y = Math.random() * fh, s2 = (1 + Math.random() * 2.2) * k;
-      const gg = c.createRadialGradient(x, y, 0, x, y, s2 * 3); gg.addColorStop(0, 'rgba(255,255,245,.95)'); gg.addColorStop(1, 'rgba(255,255,245,0)');
-      c.fillStyle = gg; c.fillRect(x - s2 * 3, y - s2 * 3, s2 * 6, s2 * 6);
-    }
-    c.restore();
-    c.lineWidth = 1.5 * k; c.strokeStyle = 'rgba(255,248,225,.9)'; rr(5 * k, 5 * k, fw - 10 * k, fh - 10 * k); c.stroke();
-    c.fillStyle = 'rgba(92,62,24,.9)'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    const fs = Math.min(fh * 0.12, fw * 0.05);
-    c.font = `700 ${fs}px "Cormorant Garamond", Georgia, serif`;
-    if (c.letterSpacing !== undefined) c.letterSpacing = `${fs * 0.26}px`;
-    c.fillText(t7.scratch.toUpperCase(), fw / 2, fh * 0.42);
-    c.font = `400 ${fs * 1.9}px "Pinyon Script", cursive`;
-    if (c.letterSpacing !== undefined) c.letterSpacing = '0px';
-    c.fillText(t7.scratchSub, fw / 2, fh * 0.64);
-    foil.style.visibility = 'visible'; gsap.set(foil, { opacity: 1, scale: 1 });
-    foilDone = false;
-  }
-  function scratchAt(cx, cy) {
-    const r = foil.getBoundingClientRect();
-    const x = ((cx - r.left) / r.width) * fw, y = ((cy - r.top) / r.height) * fh;
-    const c = fctx;
-    c.globalCompositeOperation = 'destination-out'; c.lineCap = 'round'; c.lineJoin = 'round';
-    c.lineWidth = Math.max(fw, fh) * 0.12;
-    c.beginPath(); if (lastP) c.moveTo(lastP[0], lastP[1]); else c.moveTo(x - 0.1, y); c.lineTo(x, y); c.stroke();
-    lastP = [x, y];
-    const now = performance.now();
-    if (now - lastSfx > 170) { audio.play('scratch', { volume: 0.7 }); lastSfx = now; }
-    if (++moves % 6 === 0) measure();
-  }
-  function measure() {
-    if (!fw || !fh) return;
-    const d = fctx.getImageData(0, 0, fw, fh).data; let clear = 0, tot = 0;
-    for (let y = 0; y < fh; y += 8) for (let x = 0; x < fw; x += 8) { tot++; if (d[(y * fw + x) * 4 + 3] < 40) clear++; }
-    if (clear / tot > 0.5) revealDate();
-  }
-  function revealDate() {
-    if (foilDone) return;
-    foilDone = true; state = 'revealed';
-    scratchTip.hide();
-    audio.play('shimmer', { volume: 0.6 }); audio.play('ding');
-    gsap.to(foil, { opacity: 0, scale: 1.04, duration: 0.7, ease: 'sine.out', onComplete: () => { foil.style.visibility = 'hidden'; } });
-    gsap.fromTo(dateLayers, { scale: 0.96 }, { scale: 1, duration: 0.8, ease: 'back.out(2)' });
-    scene.onRevealed && scene.onRevealed();
   }
 
   // ── pearl strings (verlet ropes) hanging from the top of the curtain
@@ -236,34 +149,29 @@ export function createS6(app) {
     gsap.to(grab, { y: e.y + H * 0.35, duration: 0.4, ease: 'power2.inOut', onComplete: () => { grab = null; open(); } });
   }
 
-  // gestures routed from the column: pulling the strings, or scratching the foil
+  // gestures routed from the column: pulling the strings
   let gmode = null;
   const local = (e) => { const r = root.getBoundingClientRect(), f = document.getElementById('frame').getBoundingClientRect(); return { x: e.x + f.left - r.left, y: e.y + f.top - r.top, cx: e.x + f.left, cy: e.y + f.top }; };
   const scene = {
-    id: 6, root, rig: root, cam: root, backdrop: 's6', tip, scratchTip,
+    id: 6, root, rig: root, cam: root, backdrop: 's6', tip,
     layoutBand,
     get state() { return state; },
     claim(e) {
       const p = local(e);
       if (p.y < 0 || p.y > H) return null;
       if (state === 'closed' && Math.abs(p.x - W / 2) < W * 0.24) { gmode = 'pull'; const en = ends()[0]; grab = { dx: 0, y: en.y, y0: en.y }; tip.hide(); return 'pull'; }
-      if (state === 'open' && !foilDone) {
-        const r = foil.getBoundingClientRect();
-        if (p.cx > r.left - 8 && p.cx < r.right + 8 && p.cy > r.top - 8 && p.cy < r.bottom + 8) { gmode = 'scratch'; lastP = null; scratchAt(p.cx, p.cy); return 'scratch'; }
-      }
       return null;
     },
     gesture: {
       move(dx, dy, e) {
         if (gmode === 'pull' && grab) { const d = Math.max(0, dy); grab.dx = dx * 0.15; grab.y = grab.y0 + d / (1 + d / (H * 1.2)); }
-        else if (gmode === 'scratch') scratchAt(e.clientX, e.clientY);
       },
       end(dx, dy) {
         if (gmode === 'pull') {
           grab = null;
           if (Math.max(0, dy) > Math.max(60, H * 0.32) || Math.hypot(dx, dy) < 10) open();
           else { audio.play('clink', { volume: 0.5 }); tip.show(0.6); }
-        } else if (gmode === 'scratch') { lastP = null; measure(); }
+        }
         gmode = null;
       },
     },
@@ -273,23 +181,23 @@ export function createS6(app) {
       if (ly < 0 || ly > H) return;
       if (state === 'closed') autoPull();
     },
-    activate() { if (state === 'closed') autoPull(); else if (state === 'open') revealDate(); },
+    activate() { if (state === 'closed') autoPull(); },
     tasselPos() { const r = root.getBoundingClientRect(), f = document.getElementById('frame').getBoundingClientRect(); const e = ends()[0] || { x: W / 2, y: H / 2 }; return { x: r.left - f.left + e.x, y: r.top - f.top + e.y + 10, state }; },
     setVisible(v) { if (v && state === 'closed') start(); else if (!v) stop(); },
     reset() {
-      state = 'closed'; stop(); grab = null; alpha = 1; foilDone = false;
-      gsap.killTweensOf([...halves, seamShade, foil, ...dateLayers]);
+      state = 'closed'; stop(); grab = null; alpha = 1;
+      gsap.killTweensOf([...halves, seamShade]);
       gsap.set(halves, { x: 0, scaleX: 1, skewY: 0, opacity: 1 }); gsap.set(seamShade, { opacity: 1 });
-      if (W) { paintFoil(); initRopes(); }
-      tip.set(0); scratchTip.set(0);
+      if (W) initRopes();
+      tip.set(0);
     },
-    settle() { // curtain open and the date revealed (going back to this point)
+    settle() { // curtain already open (going back to this point)
       scene.reset();
       gsap.set(halves, { opacity: 0 }); gsap.set(seamShade, { opacity: 0 });
-      foil.style.visibility = 'hidden'; foilDone = true; state = 'revealed'; alpha = 0;
+      state = 'open'; alpha = 0;
     },
     enter() {},
-    leave() { stop(); tip.set(0); scratchTip.set(0); },
+    leave() { stop(); tip.set(0); },
     showBack() {},
     isNext: () => false, isPrev: () => false,
   };

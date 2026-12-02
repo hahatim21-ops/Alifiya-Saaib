@@ -102,17 +102,8 @@ for (const [w, h] of sizes) {
     const tas = await page.evaluate(() => { const r = document.getElementById('frame').getBoundingClientRect(); const t = window.__app.scenes[6].tasselPos(); return [r.left + t.x, r.top + t.y]; });
     await drag(tas[0], tas[1], tas[0], tas[1] + 130, 12, 'pull-mid-drag');
     await wait(450); await shot('curtain-opening');
-    await wait(1800); await shot('band-open');
-    // scratch the gold
-    const fb = await page.evaluate(() => { const r = document.querySelector('#s6 .foil').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
-    await page.mouse.move(fb.x + fb.w * 0.1, fb.y + fb.h * 0.2); await page.mouse.down();
-    for (let row = 0; row < 5; row++) {
-      const y = fb.y + fb.h * (0.15 + row * 0.18);
-      for (let i = 0; i <= 10; i++) { await page.mouse.move(fb.x + fb.w * (row % 2 ? 0.95 - i * 0.085 : 0.05 + i * 0.085), y); await wait(14); }
-      if (row === 1) await shot('scratching');
-    }
-    await page.mouse.up();
-    await wait(1200); await shot('date-revealed');
+    await wait(700); await shot('band-folding');
+    await wait(1600); await shot('date-page-arrived');
     // on down to the date page
     await page.mouse.move(F.x + F.w / 2, F.y + F.h * 0.3);
     for (let i = 0; i < 3; i++) { await page.mouse.wheel(0, 260); await wait(450); }

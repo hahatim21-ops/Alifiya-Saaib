@@ -339,7 +339,7 @@ export async function curtainOpen(app) { app.busy = false; app.scenes[6].activat
 // ───────────────────────────────────────────────────────────── 7 → 8: lift doors close
 export async function doorsClose(app) {
   const s7 = app.scenes[7], s8 = app.scenes[8];
-  [s7.tip, app.scenes[5].tip, app.scenes[6].tip, app.scenes[6].scratchTip].forEach((h) => h.hide(0.2));
+  [s7.tip, app.scenes[5].tip, app.scenes[6].tip].forEach((h) => h.hide(0.2));
   s8.reset();
   s8.root.style.zIndex = 5;
   s8.root.classList.add('on');

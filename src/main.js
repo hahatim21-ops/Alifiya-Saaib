@@ -145,7 +145,7 @@ app.back = async () => {
     fx.killAll();
     const s4 = app.scenes[4];
     await app.ensure(4);
-    [app.scenes[5].tip, app.scenes[6].tip, app.scenes[6].scratchTip, app.scenes[7].tip].forEach((h) => h.set(0));
+    [app.scenes[5].tip, app.scenes[6].tip, app.scenes[7].tip].forEach((h) => h.set(0));
     s4.root.classList.add('on'); s4.root.style.zIndex = 1; s4.showBack(); app.setBackdrop('s4');
     await gsap.to(col.wrap, { opacity: 0, duration: config.timings.backFade, ease: 'sine.inOut' });
     col.exit();
@@ -253,7 +253,7 @@ function wire() {
     start(e) {
       const s = app.current;
       if (!s || app.modal) return false;
-      // inside the scrolling page, text reveals never block scrolling, pulling or scratching
+      // inside the scrolling page, text reveals never block scrolling or pulling
       if (app.column.active) { drag = app.column.drag; return drag.start(e) ? true : ((drag = null), false); }
       if (s.id === 3 && s.ready && !app.busy) drag = T.panDrag(app);
       else if (s.id === 5 && !app.busy) drag = T.scrollDrag(app);
@@ -305,12 +305,11 @@ function initColumn() {
     s6.tip.el.style.bottom = 'auto';
     s6.tip.el.style.top = Math.round(p.band - c.cur + p.bh + 12) + 'px';
     toggle(s6.tip, settled && bandMid && s6.state === 'closed');
-    toggle(s6.scratchTip, false); // the foil itself reads: scratch to reveal the date
     toggle(s5.tip, settled && c.cur < 40 && s5.ready);
     toggle(s7.tip, settled && c.cur >= c.max - 4 && !app.busy);
   });
-  // once the curtain parts, glide so the scratch card sits in the middle of the screen
-  app.scenes[6].onOpened = () => { const p = col.pages; col.scrollTo(p.band + p.bh / 2 - L.fh / 2); };
+  // the curtain parts → the page glides straight on down to the date page
+  app.scenes[6].onOpened = () => col.collapseBand();
 }
 
 // ── loader pearls
