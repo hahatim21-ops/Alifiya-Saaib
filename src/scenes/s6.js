@@ -15,6 +15,7 @@ const ASPECT = (M.s6 && M.s6.aspect) || 1671 / 941;
 export function createS6(app) {
   const root = el('section', 'scene curtain', app.stage, { id: 's6', 'aria-label': 'Curtain' });
   root.style.overflow = 'hidden';
+  root.style.pointerEvents = 'none';   // gestures come through the page router; never block the date page's buttons
 
   // golden light behind the seam (revealed as the drapes part)
   const light = el('div', 'abs', root, { style: { inset: 0, opacity: 0, pointerEvents: 'none',
@@ -167,6 +168,7 @@ export function createS6(app) {
     const d = reduced() ? 0.8 : 2.4;
     const tl = gsap.timeline({ onComplete: () => {
       state = 'open'; app.busy = false;
+      root.style.visibility = 'hidden';   // fully gone: nothing left over the date page
       gsap.delayedCall(1.4, () => { if (state === 'open') { stop(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); fx.setTransform(1, 0, 0, 1, 0, 0); fx.clearRect(0, 0, fxCanvas.width, fxCanvas.height); } });
       scene.onOpened && scene.onOpened();
     } });
@@ -203,10 +205,22 @@ export function createS6(app) {
     layout,
     get state() { return state; },
     // any drag on the closed curtain pulls the strings
-    claim() { if (state !== 'closed' || !ropes.length) return null; gmode = 'pull'; const en = ends()[0]; grab = { dx: 0, y: en.y, y0: en.y }; start(); tip.hide(); return 'curtain'; },
+    claim(e) {
+      if (state !== 'closed' || !ropes.length) return null;
+      const onStrings = Math.abs(e.x - W / 2) < W * 0.2;
+      gmode = onStrings ? 'pull' : 'swipe';
+      if (onStrings) { const en = ends()[0]; grab = { dx: 0, y: en.y, y0: en.y }; start(); tip.hide(); }
+      return 'curtain';
+    },
     gesture: {
       move(dx, dy) { if (gmode === 'pull' && grab) { const d = Math.max(0, dy); grab.dx = dx * 0.15; grab.y = grab.y0 + d / (1 + d / (H * 0.6)); } },
       end(dx, dy) {
+        if (gmode === 'swipe') {
+          gmode = null;
+          if (Math.hypot(dx, dy) < 10 || (dy < -50 && Math.abs(dy) > Math.abs(dx))) autoPull();   // tap / swipe up: open
+          else if (dy > 50 && Math.abs(dy) > Math.abs(dx)) app.column.go('top');                  // swipe down: back to the names
+          return;
+        }
         if (gmode !== 'pull') return;
         gmode = null; grab = null;
         if (Math.max(0, dy) > H * 0.16 || Math.hypot(dx, dy) < 10) open();
@@ -227,7 +241,7 @@ export function createS6(app) {
       if (W) initRopes();
       tip.set(0);
     },
-    settle() { scene.reset(); gsap.set(halves, { opacity: 0 }); state = 'open'; alpha = 0; },
+    settle() { scene.reset(); gsap.set(halves, { opacity: 0 }); state = 'open'; alpha = 0; root.style.visibility = 'hidden'; },
     enter() {}, showBack() {},
     leave() { stop(); tip.set(0); },
     isNext: () => false, isPrev: () => false,

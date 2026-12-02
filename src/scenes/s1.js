@@ -127,7 +127,7 @@ export function createS1(app) {
         tl.fromTo(board, { filter: 'blur(10px)', opacity: fromReplay ? 0 : 1 }, { filter: 'blur(0px)', opacity: 1, duration: config.timings.introBlur, ease: 'power2.out', clearProps: 'filter' }, 0);
         tl.fromTo(cam, { scale: 1.12 }, { scale: 1.08, duration: config.timings.introBlur + 0.4, ease: 'power2.out' }, 0);
       }
-      tl.add(() => { gsap.to(rings, { opacity: 1, duration: 0.8 }); tip.show(); state = 'ready'; }, reduced() ? 0.6 : 1.3);
+      tl.add(() => { if (state !== 'intro') return; gsap.to(rings, { opacity: 1, duration: 0.8 }); tip.show(); state = 'ready'; }, reduced() ? 0.6 : 1.3);
       return tl;
     },
     onTap(e) {
@@ -150,6 +150,7 @@ export function createS1(app) {
 
   function call(i) {
     state = 'calling';
+    tip.set(0);
     app.busy = true;
     audio.unlock();
     audio.play('click');

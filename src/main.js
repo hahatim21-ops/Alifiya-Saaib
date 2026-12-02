@@ -290,7 +290,7 @@ function initColumn() {
   const col = app.column;
   const [s5, s6, s7] = [5, 6, 7].map((i) => app.scenes[i]);
   gestures.setWheelHook((e) => col.wheel(e));
-  col.canEnd = () => s6.state !== 'closed' && s6.state !== 'opening';                  // the lift doors only after the curtain
+  col.canEnd = () => s6.state === 'open' && (s7.state === 'ready' || s7.state === 'revealing');   // the lift doors only after the date
   col.onEnd = () => { if (!app.busy) { app.current = s7; app.next(); } };              // past the bottom: the lift doors close
   col.onStart = () => { if (!app.busy) app.back(); };                                  // past the top: back to the door
   const shown = new Map();

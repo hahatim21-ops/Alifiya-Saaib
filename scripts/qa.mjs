@@ -94,7 +94,7 @@ for (const [w, h] of sizes) {
     // ── one scroll down: the invitation glides into the full-screen curtain
     await page.mouse.move(F.x + F.w / 2, F.y + F.h / 2);
     await page.mouse.wheel(0, 200);
-    await wait(350); await shot('scroll-mid');
+    await startSlow(0.3); await at(0.25, 'scroll-early', 0.3); await at(0.6, 'scroll-mid', 0.3); await at(1.1, 'scroll-late', 0.3); await slow(1);
     await wait(1600); await shot('curtain-ready');
     // pull the pearl strings → the curtain opens royally (captured in slow motion)
     const tas = await page.evaluate(() => { const r = document.getElementById('frame').getBoundingClientRect(); const t = window.__app.scenes[6].tasselPos(); return [r.left + t.x, r.top + t.y]; });

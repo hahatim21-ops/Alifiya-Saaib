@@ -10,7 +10,7 @@ import { el } from './scenes/common.js';
 // scrolling, so the move between them is one seamless glide. One scroll = one page; a finger drags
 // the page 1:1 and it settles with an eased glide. Past the bottom the lift doors close; past the top
 // goes back to the ballroom door.
-const BLEND = 0.08;
+const BLEND = 0.16;
 
 export function createColumn(app) {
   const wrap = el('div', 'column', app.stage, { style: { position: 'absolute', inset: 0, overflow: 'hidden', display: 'none', zIndex: 4, background: 'var(--blush)' } });
@@ -40,7 +40,7 @@ export function createColumn(app) {
   }
   onLayout(() => { if (col.active) { measure(); col.target = col.target > 0 ? col.max : 0; col.cur = col.target; apply(); } });
 
-  const mask = (on) => { const m = on ? `linear-gradient(180deg, #000 ${(1 - BLEND * 1.6) * 100}%, transparent 100%)` : ''; s5().root.style.webkitMaskImage = m; s5().root.style.maskImage = m; };
+  const mask = (on) => { const m = on ? `linear-gradient(180deg, #000 ${(1 - BLEND * 1.9) * 100}%, transparent 100%)` : ''; s5().root.style.webkitMaskImage = m; s5().root.style.maskImage = m; };
   let masked = false;
   function apply() {
     inner.style.transform = `translate3d(0, ${-col.cur}px, 0)`;
@@ -49,6 +49,11 @@ export function createColumn(app) {
     // once the date page has fully arrived, the invitation's overlapping edge drops behind it
     const z = col.cur >= col.max - 0.5 ? '0' : '3';
     if (s5().root.style.zIndex !== z) s5().root.style.zIndex = z;
+    // the invitation softly recedes as the curtain rises into place (a dissolve, not a hard cut)
+    const t = col.max ? col.cur / col.max : 0;
+    s5().root.style.opacity = String(1 - 0.45 * t);
+    s5().root.style.transform = t > 0.001 ? `scale(${1 - 0.04 * t})` : '';
+    s5().root.style.transformOrigin = '50% 100%';
     listeners.forEach((fn) => fn(col));
   }
   function loop(now) {
@@ -81,6 +86,7 @@ export function createColumn(app) {
     col.active = false;
     cancelAnimationFrame(raf);
     mask(false); masked = false;
+    s5().root.style.opacity = ''; s5().root.style.transform = '';
     [s5(), s6(), s7()].forEach((s) => {
       app.stage.appendChild(s.root);
       s.root.classList.remove('on');
@@ -101,7 +107,10 @@ export function createColumn(app) {
   function pageStep(dir) {
     if (dir > 0) {
       if (col.target < col.max) { col.go('bottom'); return; }
-      if (atBottom() && performance.now() - restAt > 600 && col.onEnd && col.canEnd()) col.onEnd();
+      if (!atBottom() || performance.now() - restAt < 500) return;
+      if (s6().state === 'closed') { s6().activate(); return; }          // scroll on → the curtain opens royally
+      if (s7().state === 'scratch') { s7().activate(); restAt = performance.now(); return; } // scroll on → the date is revealed
+      if (col.onEnd && col.canEnd()) col.onEnd();
     } else if (dir < 0) {
       if (col.target > 0) { col.go('top'); return; }
       if (atTop() && performance.now() - restAt > 600 && col.onStart) col.onStart();
@@ -149,7 +158,14 @@ export function createColumn(app) {
         if (col.target >= col.max && s6().state === 'closed') s6().activate();
         return;
       }
-      if (dragStart >= col.max && dy < -60 && Math.abs(dy) > Math.abs(dx)) { col.target = col.max; if (performance.now() - restAt > 400 && col.canEnd()) col.onEnd && col.onEnd(); return; }
+      if (dragStart >= col.max && dy < -60 && Math.abs(dy) > Math.abs(dx)) {
+        col.target = col.max;
+        if (performance.now() - restAt > 400) {
+          if (s7().state === 'scratch') s7().activate();
+          else if (col.canEnd()) col.onEnd && col.onEnd();
+        }
+        return;
+      }
       if (dragStart <= 0 && dy > 60 && Math.abs(dy) > Math.abs(dx)) { col.target = 0; if (performance.now() - restAt > 400) col.onStart && col.onStart(); return; }
       // settle on a page: follow the flick direction, else the nearer page
       const flickDown = vy < -0.25 || dy < -L.fh * 0.15, flickUp = vy > 0.25 || dy > L.fh * 0.15;

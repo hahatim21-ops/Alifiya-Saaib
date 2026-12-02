@@ -134,6 +134,7 @@ export function createS7(app) {
     fx.sequence((q) => {
       q.add(fx.capsImg(time), 0.35);
       q.add(fx.capsImg(venue, { stagger: 0.25 }), 0.75);
+      q.call(() => { actions.style.pointerEvents = 'auto'; }, null, 1.5);
       q.add(fx.fadeIn(actions, { dur: 0.8 }), 1.5);
     }).eventCallback('onComplete', () => { state = 'ready'; });
   }
@@ -150,6 +151,7 @@ export function createS7(app) {
       fx.hideAll(words);
       fx.showAll(date);
       gsap.set(actions, { opacity: 0 });
+      actions.style.pointerEvents = 'none';   // hidden buttons must never catch a touch (e.g. pulling the strings)
       if (L.bw) paintFoil();
       tip.set(0); scratchTip.set(0);
     },
@@ -166,6 +168,7 @@ export function createS7(app) {
       layout();
       fx.showAll(words);
       gsap.set(actions, { opacity: 1 });
+      actions.style.pointerEvents = 'auto';
       foil.style.visibility = 'hidden'; foilOn = false;
       state = 'ready';
     },
