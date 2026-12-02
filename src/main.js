@@ -108,6 +108,7 @@ app.jump = async (n, opts = {}) => {
   app.current = s;
   app.setBackdrop(s.backdrop);
   app.mark('jump ' + n);
+  if (n === 6) { const s7 = app.scenes[7]; s7.reset(); s7.root.style.zIndex = 1; s7.root.classList.add('on'); }
   if (n === 1) { s.reset(); app.busy = false; s.enter(opts); }
   else if (n === 2) { s.reset(); app.busy = true; s.arrive(); }
   else if (n === 3) { s.settle(); app.busy = false; }
@@ -125,6 +126,7 @@ app.back = async () => {
   app.mark('back → ' + pid);
   const prev = app.scenes[pid];
   await app.ensure(pid);
+  if (cur.id === 6) app.scenes[7].root.classList.remove('on'); // the ballroom behind the curtain goes too
   fx.killAll();
   cur.tip && cur.tip.hide(0.2);
   prev.root.classList.add('on');

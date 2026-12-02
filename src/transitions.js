@@ -235,32 +235,32 @@ export async function portal(app) {
 export async function curtainDrop(app) {
   const s5 = app.scenes[5], s6 = app.scenes[6], s7 = app.scenes[7];
   s5.tip.hide(0.2);
+  s7.reset();
+  s7.root.style.zIndex = 2;
+  s7.root.classList.add('on');
+  s5.root.style.zIndex = 3;
   s6.reset();
   s6.root.style.zIndex = 5;
   s6.root.classList.add('on');
-  const fh = L.fh;
+  const r = s6.stripRect();
   const d = config.timings.curtainDrop;
   audio.play('swoosh', { volume: 0.8 });
   const tl = gsap.timeline();
-  tl.fromTo(s5.root, { y: 0, filter: 'brightness(1)' }, { y: -fh * 0.04, filter: 'brightness(0.82)', duration: d + 0.4, ease: 'sine.inOut' }, 0);
+  tl.fromTo(s5.root, { opacity: 1, y: 0 }, { opacity: 0, y: -L.fh * 0.03, duration: d * 0.9, ease: 'sine.inOut' }, 0);
   if (reduced()) {
     tl.fromTo(s6.root, { opacity: 0 }, { opacity: 1, duration: 0.8 }, 0);
   } else {
-    tl.fromTo(s6.rig, { y: -fh * 1.08 }, { y: 0, duration: d * 0.72, ease: 'power2.in' }, 0);
-    tl.to(s6.rig, { y: -fh * 0.022, duration: d * 0.13, ease: 'power1.out' }, d * 0.72);
+    tl.fromTo(s6.rig, { y: -(r.top + r.h + 30) }, { y: 0, duration: d * 0.72, ease: 'power2.in' }, 0);
+    tl.to(s6.rig, { y: -r.h * 0.06, duration: d * 0.13, ease: 'power1.out' }, d * 0.72);
     tl.to(s6.rig, { y: 0, duration: d * 0.3, ease: 'bounce.out' }, d * 0.85);
   }
   await tl;
   gsap.set(s6.root, { clearProps: 'opacity' });
-  // scene 7 waits behind the curtain
   s5.root.classList.remove('on');
-  gsap.set(s5.root, { clearProps: 'transform,filter' });
+  gsap.set(s5.root, { clearProps: 'transform,filter,opacity' });
   s5.leave(); s5.reset();
-  s7.reset();
-  s7.root.style.zIndex = 2;
-  s7.root.classList.add('on');
   app.current = s6;
-  app.setBackdrop('s6');
+  app.setBackdrop('s7');
   app.busy = false;
   s6.enter();
 }

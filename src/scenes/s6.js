@@ -6,8 +6,9 @@ import * as audio from '../core/audio.js';
 import { reduced } from '../core/textfx.js';
 import { scaffold, lazyImg, el, hint } from './common.js';
 
-// Curtain scene. The curtain artwork fills the whole frame (no empty bands), centred on its seam,
-// and parts from the middle. Two pearl
+// Curtain scene. The whole curtain artwork (uncropped) is set into the page like a stage curtain,
+// fitted to the width and centred over the date, with the ballroom of the next page around it (no
+// empty bands). It parts from the middle. Two pearl
 // strings (pearls, pearl-flower clusters and pearl drops, like the reference) hang down the centre
 // seam on a verlet rope. Pull them down (or tap) and the curtain parts to reveal the date.
 const ASPECT = (M.s6 && M.s6.aspect) || 1671 / 941;
@@ -18,7 +19,7 @@ export function createS6(app) {
   s.cam.style.overflow = 'visible';
 
   // the curtain covers the whole frame, centred on its seam, and is split there into two drapes
-  const strip = el('div', 'abs', s.cam, { style: { left: 0, width: '100%', top: '-3%', height: '106%' } });
+  const strip = el('div', 'abs', s.cam, { style: { left: 0, width: '100%', boxShadow: '0 10px 26px rgba(70,40,25,.35), 0 -6px 18px rgba(70,40,25,.18)' } });
   const halves = [0, 1].map((i) => {
     const h = el('div', 'abs', strip, { style: { top: 0, height: '100%', width: '50%', left: i ? '50%' : '0', overflow: 'hidden', transformOrigin: i ? '100% 50%' : '0% 50%' } });
     const img = lazyImg(h, 's6', 'abs');
@@ -37,11 +38,19 @@ export function createS6(app) {
   const tip = hint(config.text.s6.hint, 'down');
   tip.el.classList.add('dark');
 
-  // cover: image height = strip height; each half shows its side of the image, seam on the centre line
+  // whole image, fitted to the frame width, centred on the date it hides
+  let stripTop = 0, stripH = 0;
   function sizeStrip() {
-    const H = L.fh * 1.06, W = H * ASPECT;
-    halves.forEach((h, i) => Object.assign(h.img.style, { width: W + 'px', left: (i ? -W / 2 : L.fw / 2 - W / 2) + 'px' }));
+    stripH = L.fw / ASPECT;
+    const t = M.s7 && M.s7.text;
+    const rs = t ? ['day', 'th', 'year', 'month'].map((n) => t[n]).filter(Boolean) : [];
+    const cv0 = rs.length ? (Math.min(...rs.map((r) => r[1])) + Math.max(...rs.map((r) => r[3]))) / 2 : 0.42;
+    const cy = L.by + cv0 * L.bh;
+    stripTop = Math.round(Math.min(Math.max(cy - stripH / 2, 70), L.fh - stripH - 120));
+    Object.assign(strip.style, { top: stripTop + 'px', height: stripH + 'px' });
+    halves.forEach((h, i) => Object.assign(h.img.style, { width: L.fw + 'px', left: (i ? -L.fw / 2 : 0) + 'px' }));
   }
+
 
   // ── two verlet ropes threaded with pearls (styled after the reference: big glossy pearls,
   //    gold spacer beads, pearl-flower clusters, and a large pearl drop at the end)
@@ -50,9 +59,9 @@ export function createS6(app) {
   function initRopes() {
     k = Math.min(2, L.dpr);
     cv.width = Math.round(L.fw * k); cv.height = Math.round(L.fh * k);
-    const len = L.fh * 0.7;
+    const len = stripH * 0.86;
     seg = len / (N - 1);
-    const gap = Math.max(20, L.fw * 0.072);
+    const gap = Math.max(16, L.fw * 0.06);
     ropes = [-1, 1].map((side) => {
       const ax = L.fw / 2 + side * gap;
       return { ax, pts: Array.from({ length: N }, (_, i) => ({ x: ax, y: pinY + i * seg, px: ax, py: pinY + i * seg })) };
@@ -119,7 +128,7 @@ export function createS6(app) {
     ctx.setTransform(k, 0, 0, k, 0, 0);
     ctx.clearRect(0, 0, L.fw, L.fh);
     if (alpha <= 0 || !ropes.length) return;
-    const r0 = Math.max(6, Math.min(L.fw * 0.025, 13));
+    const r0 = Math.max(4.5, Math.min(stripH * 0.036, 11));
     for (const rp of ropes) {
       const pts = rp.pts;
       // thread
@@ -159,7 +168,7 @@ export function createS6(app) {
   }
   const start = () => { if (running) return; running = true; last = performance.now(); raf = requestAnimationFrame(loop); };
   const stop = () => { running = false; cancelAnimationFrame(raf); };
-  onLayout(() => { sizeStrip(); if (root.classList.contains('on')) initRopes(); });
+  onLayout(() => { sizeStrip(); if (root.classList.contains('on')) { pinY = stripTop + 3; initRopes(); } });
 
   let nudger = null;
   const nudge = () => { if (!grab && state === 'ready') ends().forEach((t, i) => { t.py -= L.fh * 0.012; t.px += (i ? 1 : -1) * 2.5; }); };
@@ -169,22 +178,19 @@ export function createS6(app) {
     id: 6, root, rig: s.rig, cam: s.cam, backdrop: 's6', tip,
     reset() {
       state = 'idle'; stop(); nudger && nudger.kill();
-      gsap.killTweensOf([...drapes, s.rig]);
+      gsap.killTweensOf([...drapes, strip, s.rig]);
+      gsap.set(strip, { opacity: 1 });
       gsap.set(s.rig, { x: 0, y: 0, opacity: 1 });
       gsap.set(drapes, { x: 0, scaleX: 1, skewY: 0, opacity: 1 });
-      sizeStrip(); pinY = -6; initRopes(); alpha = 1; grab = null; held = false;
+      sizeStrip(); pinY = stripTop + 3; initRopes(); alpha = 1; grab = null; held = false;
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
       tip.set(0);
     },
     enter() {
       root.classList.add('on');
-      sizeStrip(); pinY = -6; initRopes();
-      // the strings drop in from the top (lower the pins so the chains stay straight, never folded)
-      const lift = L.fh * 0.42;
-      ropes.forEach((r) => r.pts.forEach((p, i) => { p.y -= lift; p.py = p.y; p.x += (i % 2 ? 0.4 : -0.4); p.px = p.x; }));
-      const pin = { y: -6 - lift };
-      pinY = pin.y;
-      gsap.to(pin, { y: -6, duration: 1.1, ease: 'power2.out', onUpdate: () => { pinY = pin.y; } });
+      sizeStrip(); pinY = stripTop + 3; initRopes();
+      // the strings unfurl from the top of the curtain (pins stay put; the chains fall straight)
+      ropes.forEach((r) => r.pts.forEach((p, i) => { p.y = pinY + i * seg * 0.25; p.py = p.y; p.x += (i % 2 ? 0.4 : -0.4); p.px = p.x; }));
       start();
       state = 'ready';
       tip.show(0.6);
@@ -197,6 +203,7 @@ export function createS6(app) {
     onSwipe(d) { if (state === 'ready' && d === 'up') { autoPull(); return true; } return false; },
     activate() { if (state === 'ready') autoPull(); },
     onTap() { if (state === 'ready') autoPull(); },
+    stripRect: () => ({ top: stripTop, h: stripH }),
     tasselPos: () => { const t = ends()[0]; return { x: t.x, y: t.y + 20, state }; },
     // any drag on the curtain pulls the strings
     drag: {
@@ -237,13 +244,14 @@ export function createS6(app) {
     if (reduced()) {
       tl.to(drapes, { opacity: 0, duration: 0.8 });
     } else {
-      tl.to(halves[0], { x: -L.fw * 0.56, scaleX: 0.7, duration: d, ease: 'power3.inOut' }, 0);
-      tl.to(halves[1], { x: L.fw * 0.56, scaleX: 0.7, duration: d, ease: 'power3.inOut' }, 0);
+      tl.to(halves[0], { x: -L.fw * 0.56, scaleX: 0.75, opacity: 0.0, duration: d, ease: 'power3.inOut' }, 0);
+      tl.to(halves[1], { x: L.fw * 0.56, scaleX: 0.75, opacity: 0.0, duration: d, ease: 'power3.inOut' }, 0);
       tl.to(halves[0], { keyframes: [{ skewY: 1.4, duration: d * 0.3 }, { skewY: -0.8, duration: d * 0.3 }, { skewY: 0, duration: d * 0.4 }], ease: 'sine.inOut' }, 0);
       tl.to(halves[1], { keyframes: [{ skewY: -1.4, duration: d * 0.3 }, { skewY: 0.8, duration: d * 0.3 }, { skewY: 0, duration: d * 0.4 }], ease: 'sine.inOut' }, 0);
       tl.to(seamShade, { opacity: 0, duration: d * 0.3 }, 0);
+      tl.to(strip, { opacity: 0, duration: d * 0.45, ease: 'sine.in' }, d * 0.4);
     }
-    tl.to({ a: 1 }, { a: 0, duration: 0.8, onUpdate() { alpha = this.targets()[0].a; pinY -= 4; } }, d * 0.3);
+    tl.to({ a: 1 }, { a: 0, duration: 0.8, onUpdate() { alpha = this.targets()[0].a; } }, d * 0.3);
     app.curtainOpening(tl, d);
   }
 
