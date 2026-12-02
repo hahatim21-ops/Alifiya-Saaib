@@ -29,7 +29,7 @@ npm run icons        # re-render favicon / touch icon
 | 3 | Couple; the bride twirls (tap her to twirl again) | swipe / drag left, scroll, → | swipe right, ← |
 | 4 | Ballroom door | tap the door / Enter | swipe right |
 | 5 | Invitation | swipe up / scroll down | swipe down / scroll up |
-| 6 | Curtain (whole image) + two pearl strings | pull the strings down (or tap / Enter) | scroll up, ↑ |
+| 6 | Full-screen curtain + two pearl strings | pull the strings down (or tap / Enter) | scroll up, ↑ |
 | 7 | Scratch the gold foil to reveal the date; venue, calendar, directions, style guide | scratch, then swipe up / scroll down | swipe down |
 | 8 | Lift doors close, "Regards" | — (Replay button) | swipe down |
 

@@ -6,8 +6,8 @@ import * as audio from '../core/audio.js';
 import { reduced } from '../core/textfx.js';
 import { scaffold, lazyImg, el, hint } from './common.js';
 
-// Curtain scene. The landscape curtain artwork is shown whole (never cropped), fitted to the frame's
-// width; the space above and below is a soft fabric-tone fill made from the same artwork. Two pearl
+// Curtain scene. The curtain artwork fills the whole frame (no empty bands), centred on its seam,
+// and parts from the middle. Two pearl
 // strings (pearls, pearl-flower clusters and pearl drops, like the reference) hang down the centre
 // seam on a verlet rope. Pull them down (or tap) and the curtain parts to reveal the date.
 const ASPECT = (M.s6 && M.s6.aspect) || 1671 / 941;
@@ -17,44 +17,42 @@ export function createS6(app) {
   const { root } = s;
   s.cam.style.overflow = 'visible';
 
-  // fabric-tone fill (blurred, darkened copy of the curtain) above and below the artwork
-  const fill = el('div', 'abs', s.cam, { style: { inset: '-3% 0', overflow: 'hidden', background: '#e9cfc0' } });
-  const fillImg = lazyImg(fill, 's6', 'abs', 0.35);
-  Object.assign(fillImg.style, { inset: '-10%', width: '120%', height: '120%', objectFit: 'cover', filter: 'blur(9px) saturate(1.05) brightness(.97)', opacity: 0.85 });
-  el('div', 'abs', fill, { style: { inset: 0, background: 'radial-gradient(120% 60% at 50% 50%, rgba(255,240,228,.15), rgba(120,70,55,.18) 100%)' } });
-
-  // the curtain itself, whole, split at its centre seam into two drapes that part
-  const strip = el('div', 'abs', s.cam, { style: { left: 0, width: '100%' } });
+  // the curtain covers the whole frame, centred on its seam, and is split there into two drapes
+  const strip = el('div', 'abs', s.cam, { style: { left: 0, width: '100%', top: '-3%', height: '106%' } });
   const halves = [0, 1].map((i) => {
     const h = el('div', 'abs', strip, { style: { top: 0, height: '100%', width: '50%', left: i ? '50%' : '0', overflow: 'hidden', transformOrigin: i ? '100% 50%' : '0% 50%' } });
     const img = lazyImg(h, 's6', 'abs');
-    Object.assign(img.style, { top: 0, height: '100%', width: '200%', left: i ? '-100%' : '0' });
+    Object.assign(img.style, { top: 0, height: '100%' });
+    h.img = img;
     return h;
   });
-  const hemShadow = el('div', 'abs', strip, { style: { left: 0, right: 0, top: '100%', height: '18px', background: 'linear-gradient(180deg, rgba(80,40,30,.28), rgba(80,40,30,0))', pointerEvents: 'none' } });
-  const capShadow = el('div', 'abs', strip, { style: { left: 0, right: 0, bottom: '100%', height: '14px', background: 'linear-gradient(0deg, rgba(80,40,30,.22), rgba(80,40,30,0))', pointerEvents: 'none' } });
-  const drapes = [...halves, hemShadow, capShadow];
+  // soft shading along the seam so the two drapes read as fabric meeting in the middle
+  const seamShade = el('div', 'abs', strip, { style: { left: 'calc(50% - 18px)', width: '36px', top: 0, height: '100%', pointerEvents: 'none',
+    background: 'linear-gradient(90deg, rgba(90,50,40,0), rgba(90,50,40,.16) 50%, rgba(90,50,40,0))' } });
+  const drapes = [...halves, seamShade];
+  const fill = null;
 
   const cv = el('canvas', 'abs', s.overlay, { style: { inset: 0, width: '100%', height: '100%' } });
   const ctx = cv.getContext('2d');
   const tip = hint(config.text.s6.hint, 'down');
+  tip.el.classList.add('dark');
 
-  let stripTop = 0, stripH = 0;
+  // cover: image height = strip height; each half shows its side of the image, seam on the centre line
   function sizeStrip() {
-    stripH = L.fw / ASPECT;
-    stripTop = Math.round((L.fh - stripH) / 2);
-    Object.assign(strip.style, { top: stripTop + 'px', height: stripH + 'px' });
+    const H = L.fh * 1.06, W = H * ASPECT;
+    halves.forEach((h, i) => Object.assign(h.img.style, { width: W + 'px', left: (i ? -W / 2 : L.fw / 2 - W / 2) + 'px' }));
   }
 
-  // ── two verlet ropes
-  const N = 22;
+  // ── two verlet ropes threaded with pearls (styled after the reference: big glossy pearls,
+  //    gold spacer beads, pearl-flower clusters, and a large pearl drop at the end)
+  const N = 26;
   let ropes = [], seg = 10, k = 1, grab = null, held = false, alpha = 1, raf = 0, pinY = -6;
   function initRopes() {
     k = Math.min(2, L.dpr);
     cv.width = Math.round(L.fw * k); cv.height = Math.round(L.fh * k);
-    const len = Math.max(L.fh * 0.36, stripTop + stripH * 0.62);
+    const len = L.fh * 0.7;
     seg = len / (N - 1);
-    const gap = Math.max(9, L.fw * 0.03);
+    const gap = Math.max(20, L.fw * 0.072);
     ropes = [-1, 1].map((side) => {
       const ax = L.fw / 2 + side * gap;
       return { ax, pts: Array.from({ length: N }, (_, i) => ({ x: ax, y: pinY + i * seg, px: ax, py: pinY + i * seg })) };
@@ -68,12 +66,12 @@ export function createS6(app) {
       for (let i = 1; i < N; i++) {
         const p = pts[i];
         if (i === N - 1 && grab) continue;
-        const vx = (p.x - p.px) * 0.985, vy = (p.y - p.py) * 0.985;
+        const vx = (p.x - p.px) * 0.982, vy = (p.y - p.py) * 0.982;
         p.px = p.x; p.py = p.y; p.x += vx; p.y += vy + g * dt * dt;
       }
       if (grab) { const t = pts[N - 1]; t.px = t.x; t.py = t.y; t.x = r.ax + grab.dx; t.y = grab.y; }
-      const stretch = grab ? 1 + Math.min(0.3, Math.max(0, (grab.y - pinY) / (seg * (N - 1)) - 1) * 0.7) : 1;
-      for (let it = 0; it < 14; it++) {
+      const stretch = grab ? 1 + Math.min(0.25, Math.max(0, (grab.y - pinY) / (seg * (N - 1)) - 1) * 0.7) : 1;
+      for (let it = 0; it < 16; it++) {
         pts[0].x = r.ax; pts[0].y = pinY;
         for (let i = 0; i < N - 1; i++) {
           const a = pts[i], b = pts[i + 1];
@@ -88,46 +86,68 @@ export function createS6(app) {
     }
   }
   function pearl(x, y, r, a) {
-    const g = ctx.createRadialGradient(x - r * 0.38, y - r * 0.42, r * 0.08, x, y, r);
-    g.addColorStop(0, `rgba(255,253,247,${a})`); g.addColorStop(0.45, `rgba(246,233,214,${a})`); g.addColorStop(0.82, `rgba(221,196,168,${a})`); g.addColorStop(1, `rgba(186,152,122,${a})`);
-    ctx.fillStyle = `rgba(80,45,25,${0.2 * a})`;
-    ctx.beginPath(); ctx.arc(x + r * 0.18, y + r * 0.28, r, 0, 6.283); ctx.fill();
+    // soft contact shadow
+    ctx.fillStyle = `rgba(70,40,25,${0.22 * a})`;
+    ctx.beginPath(); ctx.ellipse(x + r * 0.15, y + r * 0.32, r * 0.98, r * 0.92, 0, 0, 6.283); ctx.fill();
+    // body: champagne pearl with a warm rim
+    const g = ctx.createRadialGradient(x - r * 0.32, y - r * 0.36, r * 0.05, x, y, r);
+    g.addColorStop(0, `rgba(255,252,246,${a})`); g.addColorStop(0.38, `rgba(247,232,214,${a})`);
+    g.addColorStop(0.78, `rgba(226,196,166,${a})`); g.addColorStop(1, `rgba(178,138,104,${a})`);
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill();
+    // bounce light on the lower rim and a crisp specular spot
+    const b = ctx.createRadialGradient(x + r * 0.25, y + r * 0.55, 0, x + r * 0.25, y + r * 0.55, r * 0.6);
+    b.addColorStop(0, `rgba(255,236,214,${0.45 * a})`); b.addColorStop(1, 'rgba(255,236,214,0)');
+    ctx.fillStyle = b; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill();
+    ctx.fillStyle = `rgba(255,255,255,${0.85 * a})`;
+    ctx.beginPath(); ctx.ellipse(x - r * 0.36, y - r * 0.4, r * 0.2, r * 0.13, -0.6, 0, 6.283); ctx.fill();
   }
-  function flower(x, y, r, a) {
-    for (let i = 0; i < 6; i++) { const t = (i / 6) * 6.283 + 0.26; pearl(x + Math.cos(t) * r * 1.55, y + Math.sin(t) * r * 1.55, r * 0.78, a); }
-    pearl(x, y, r * 1.05, a);
+  function bead(x, y, r, ang, a) { // small gold spacer
+    ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+    const g = ctx.createLinearGradient(-r, 0, r, 0);
+    g.addColorStop(0, `rgba(140,98,40,${a})`); g.addColorStop(0.45, `rgba(246,218,150,${a})`); g.addColorStop(1, `rgba(150,105,45,${a})`);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 0, r, r * 0.6, 0, 0, 6.283); ctx.fill();
+    ctx.restore();
   }
+  function flower(x, y, r, a) { // four pearl petals around a centre pearl, gold heart
+    for (let i = 0; i < 4; i++) { const t = (i / 4) * 6.283 + 0.785; pearl(x + Math.cos(t) * r * 1.05, y + Math.sin(t) * r * 1.05, r * 0.78, a); }
+    pearl(x, y, r * 0.72, a);
+    bead(x, y, r * 0.32, 0, a);
+  }
+  // the strand pattern, top to bottom (radius multipliers); 'g' = gold bead, 'F' = flower
+  const PATTERN = [0.75, 'g', 1.15, 'g', 0.75, 'g', 0.75, 'g', 'F', 'g', 0.75, 'g', 1.3, 'g', 0.75, 'g', 0.95, 'g', 'F', 'g'];
   function render() {
     ctx.setTransform(k, 0, 0, k, 0, 0);
     ctx.clearRect(0, 0, L.fw, L.fh);
     if (alpha <= 0 || !ropes.length) return;
-    const base = Math.max(3.4, L.fw * 0.0115);
-    for (const r of ropes) {
-      const pts = r.pts;
-      ctx.strokeStyle = `rgba(200,170,120,${0.6 * alpha})`; ctx.lineWidth = 1;
+    const r0 = Math.max(6, Math.min(L.fw * 0.025, 13));
+    for (const rp of ropes) {
+      const pts = rp.pts;
+      // thread
+      ctx.strokeStyle = `rgba(214,182,128,${0.7 * alpha})`; ctx.lineWidth = 1.2;
       ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); for (const p of pts) ctx.lineTo(p.x, p.y); ctx.stroke();
-      // walk the rope at a fixed spacing and thread pearls, with a pearl flower every few pearls
-      let acc = 0, idx = 0;
-      const spacing = base * 2.05;
-      for (let i = 0; i < N - 1; i++) {
-        const a = pts[i], b = pts[i + 1];
-        const L2 = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-        while (acc <= L2) {
-          const t = acc / L2, x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t;
-          if (idx % 9 === 6) { flower(x, y, base * 0.95, alpha); acc += spacing * 1.9; }
-          else { pearl(x, y, base * (idx % 2 ? 0.82 : 1), alpha); acc += spacing * (idx % 2 ? 0.9 : 1.05); }
-          idx++;
-        }
-        acc -= L2;
+      // thread the pattern along the rope by arc length, so neighbours just touch
+      const sizeOf = (it) => (it === 'g' ? r0 * 0.34 : it === 'F' ? r0 * 1.75 : r0 * it);
+      const cum = [0];
+      for (let i = 1; i < N; i++) cum[i] = cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+      const total = cum[N - 1] - r0 * 1.2;
+      let j = 1, pos = sizeOf(PATTERN[0]);
+      for (let idx = 0; pos < total; idx++) {
+        while (j < N - 1 && cum[j] < pos) j++;
+        const a = pts[j - 1], b = pts[j], t = (pos - cum[j - 1]) / ((cum[j] - cum[j - 1]) || 1);
+        const x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t;
+        const ang = Math.atan2(b.y - a.y, b.x - a.x) + Math.PI / 2;
+        const it = PATTERN[idx % PATTERN.length];
+        if (it === 'g') bead(x, y, r0 * 0.38, ang, alpha);
+        else if (it === 'F') flower(x, y, r0 * 0.95, alpha);
+        else pearl(x, y, r0 * it, alpha);
+        pos += sizeOf(it) + sizeOf(PATTERN[(idx + 1) % PATTERN.length]);
       }
-      // pearl drop: a flower and three graduated pearls
+      // the drop: a flower, a gold cap and a large pearl
       const e = pts[N - 1], p = pts[N - 2];
       const ang = Math.atan2(e.y - p.y, e.x - p.x), ux = Math.cos(ang), uy = Math.sin(ang);
-      flower(e.x, e.y, base * 1.05, alpha);
-      pearl(e.x + ux * base * 3.0, e.y + uy * base * 3.0, base * 1.15, alpha);
-      pearl(e.x + ux * base * 5.3, e.y + uy * base * 5.3, base * 1.4, alpha);
-      pearl(e.x + ux * base * 8.1, e.y + uy * base * 8.1, base * 1.7, alpha);
+      flower(e.x, e.y, r0 * 1.0, alpha);
+      bead(e.x + ux * r0 * 2.3, e.y + uy * r0 * 2.3, r0 * 0.45, ang + Math.PI / 2, alpha);
+      pearl(e.x + ux * r0 * 3.9, e.y + uy * r0 * 3.9, r0 * 1.55, alpha);
     }
   }
   let last = 0, running = false;
@@ -149,10 +169,9 @@ export function createS6(app) {
     id: 6, root, rig: s.rig, cam: s.cam, backdrop: 's6', tip,
     reset() {
       state = 'idle'; stop(); nudger && nudger.kill();
-      gsap.killTweensOf([...drapes, fill, s.rig]);
+      gsap.killTweensOf([...drapes, s.rig]);
       gsap.set(s.rig, { x: 0, y: 0, opacity: 1 });
       gsap.set(drapes, { x: 0, scaleX: 1, skewY: 0, opacity: 1 });
-      gsap.set(fill, { opacity: 1 });
       sizeStrip(); pinY = -6; initRopes(); alpha = 1; grab = null; held = false;
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
       tip.set(0);
@@ -178,7 +197,7 @@ export function createS6(app) {
     onSwipe(d) { if (state === 'ready' && d === 'up') { autoPull(); return true; } return false; },
     activate() { if (state === 'ready') autoPull(); },
     onTap() { if (state === 'ready') autoPull(); },
-    tasselPos: () => { const t = ends()[0]; return { x: t.x, y: t.y + 10, state }; },
+    tasselPos: () => { const t = ends()[0]; return { x: t.x, y: t.y + 20, state }; },
     // any drag on the curtain pulls the strings
     drag: {
       start() { if (state !== 'ready') return false; held = true; const t = ends()[0]; grab = { dx: 0, y: t.y, y0: t.y }; tip.hide(); return true; },
@@ -216,14 +235,13 @@ export function createS6(app) {
     const d = config.timings.curtainOpen;
     const tl = gsap.timeline();
     if (reduced()) {
-      tl.to([...drapes, fill], { opacity: 0, duration: 0.8 });
+      tl.to(drapes, { opacity: 0, duration: 0.8 });
     } else {
-      tl.to(halves[0], { x: -L.fw * 0.52, scaleX: 0.82, duration: d, ease: 'power3.inOut' }, 0);
-      tl.to(halves[1], { x: L.fw * 0.52, scaleX: 0.82, duration: d, ease: 'power3.inOut' }, 0);
+      tl.to(halves[0], { x: -L.fw * 0.56, scaleX: 0.7, duration: d, ease: 'power3.inOut' }, 0);
+      tl.to(halves[1], { x: L.fw * 0.56, scaleX: 0.7, duration: d, ease: 'power3.inOut' }, 0);
       tl.to(halves[0], { keyframes: [{ skewY: 1.4, duration: d * 0.3 }, { skewY: -0.8, duration: d * 0.3 }, { skewY: 0, duration: d * 0.4 }], ease: 'sine.inOut' }, 0);
       tl.to(halves[1], { keyframes: [{ skewY: -1.4, duration: d * 0.3 }, { skewY: 0.8, duration: d * 0.3 }, { skewY: 0, duration: d * 0.4 }], ease: 'sine.inOut' }, 0);
-      tl.to([hemShadow, capShadow], { opacity: 0, duration: d * 0.4 }, 0);
-      tl.to(fill, { opacity: 0, duration: d * 0.7, ease: 'sine.inOut' }, d * 0.15);
+      tl.to(seamShade, { opacity: 0, duration: d * 0.3 }, 0);
     }
     tl.to({ a: 1 }, { a: 0, duration: 0.8, onUpdate() { alpha = this.targets()[0].a; pinY -= 4; } }, d * 0.3);
     app.curtainOpening(tl, d);

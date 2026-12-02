@@ -307,7 +307,17 @@ async function boot() {
   document.getElementById('mute').classList.add('show');
   app.jump(start);
   // lazy-load the rest in story order
-  (async () => { for (const id of ORDER) { try { await app.ensure(id); } catch (e) { console.warn(e); } } })();
+  (async () => {
+    for (const id of ORDER) {
+      try { await app.ensure(id); } catch (e) { console.warn(e); }
+      if (id === 3 && app.current === app.scenes[1] && !app.scenes[3].root.classList.contains('on')) {
+        const s3 = app.scenes[3];
+        s3.reset();
+        s3.root.style.zIndex = 0;          // fully covered by scene 1, but painted and ready
+        s3.root.classList.add('on');
+      }
+    }
+  })();
 }
 
 boot();

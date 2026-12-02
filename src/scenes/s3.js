@@ -147,14 +147,14 @@ export function createS3(app) {
         const t0 = i * d;
         // she turns under his raised hand: lean one way, swing through, settle
         tl.to(bride, { keyframes: [
-          { rotation: -2.2, duration: d * 0.25, ease: 'sine.out' },
-          { rotation: 2.4, duration: d * 0.4, ease: 'sine.inOut' },
-          { rotation: 0, duration: d * 0.35, ease: 'sine.inOut' }] }, t0);
+          { rotation: -0.55, duration: d * 0.3, ease: 'sine.inOut' },
+          { rotation: 0.6, duration: d * 0.4, ease: 'sine.inOut' },
+          { rotation: 0, duration: d * 0.3, ease: 'sine.inOut' }] }, t0);
         // the lehenga flares outward from the waist as she spins (never smaller than painted)
         tl.to(skirt, { keyframes: [
-          { scaleX: 1.075, skewX: -2.5, scaleY: 0.992, duration: d * 0.3, ease: 'sine.out' },
-          { scaleX: 1.1, skewX: 2.5, scaleY: 0.99, duration: d * 0.35, ease: 'sine.inOut' },
-          { scaleX: 1, skewX: 0, scaleY: 1, duration: d * 0.35, ease: 'sine.inOut' }] }, t0);
+          { scaleX: 1.018, skewX: -0.6, duration: d * 0.3, ease: 'sine.inOut' },
+          { scaleX: 1.025, skewX: 0.6, duration: d * 0.4, ease: 'sine.inOut' },
+          { scaleX: 1, skewX: 0, duration: d * 0.3, ease: 'sine.inOut' }] }, t0);
       }
       tl.set(patch, { opacity: 0 }, d * times + 0.05);
     }
@@ -205,8 +205,9 @@ export function createS3(app) {
       tl.to(crest, { opacity: 0.25, duration: 1.4, ease: 'sine.inOut' }, 0.45);
       const a0 = t.doorsOpenDelay;
       tl.to(cam, { x: 0, y: 0, scaleX: 1, scaleY: 1, duration: t.alignCamera, ease: 'power2.inOut' }, a0);
-      tl.to(s2, { opacity: 0, duration: t.alignCamera * 0.9, ease: 'sine.inOut' }, a0 + t.alignCamera * 0.05);
-      const d0 = a0 + t.alignCamera + 0.1;
+      // image 2 dissolves quickly so its painted doors are gone before the real leaves start to slide
+      tl.to(s2, { opacity: 0, duration: t.alignCamera * 0.45, ease: 'sine.inOut' }, a0);
+      const d0 = a0 + t.alignCamera * 0.48;
       tl.call(() => audio.play('doorOpen'), null, d0);
       tl.to(leafL, { xPercent: -101, duration: t.doorsSlide, ease: 'power2.inOut' }, d0);
       tl.to(leafR, { xPercent: 101, duration: t.doorsSlide, ease: 'power2.inOut' }, d0);

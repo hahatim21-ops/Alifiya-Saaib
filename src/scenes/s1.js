@@ -180,7 +180,7 @@ export function createS1(app) {
     const travel = Math.max(step, (DEST - floor) * step);
     if (!reduced()) tl.to(cam, { scale: 1.0, duration: travel + 0.4, ease: 'sine.inOut' }, 0);
     tl.call(() => { audio.humTo(0, 350); audio.humStop(400); audio.play('ding'); gsap.to(warm, { opacity: 0, duration: 1.2, delay: 0.4 }); }, null, travel + 0.05);
-    tl.call(() => { floor = DEST; app.ride(); }, null, travel + 0.75);
+    tl.call(() => { floor = DEST; app.ride(); }, null, travel + 0.3);
   }
 
   scene.reset();

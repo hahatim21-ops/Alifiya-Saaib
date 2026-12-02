@@ -41,10 +41,10 @@ export default {
     introBlur: 2.0,
     floorStep: 0.27,        // per floor on the dial
     ride: 1.6,              // floor-to-floor travel (1 → 2)
-    doorsOpenDelay: 0.7,    // after the arrival ding
-    alignCamera: 1.1,       // image 2 framing → image 3 framing
+    doorsOpenDelay: 0.2,    // after the arrival ding
+    alignCamera: 1.0,       // image 2 framing → image 3 framing
     doorsSlide: 1.3,
-    twirl: 2.5,             // one sparkle orbit
+    twirl: 3.2,             // one gentle sway + sparkle orbit
     pan: 1.3,               // 3 → 4 when triggered by key / wheel
     doorSwing: 1.4,
     portalZoom: 1.6,
