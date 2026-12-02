@@ -76,7 +76,8 @@ export function createS7(app) {
     c.font = `400 ${fs * 1.9}px "Pinyon Script", cursive`;
     if (c.letterSpacing !== undefined) c.letterSpacing = '0px';
     c.fillText(t7.scratchSub, fw / 2, fh * 0.64);
-    foil.style.visibility = 'visible'; gsap.set(foil, { opacity: 1, scale: 1 });
+    foil.style.visibility = ''; // inherit from the page — never force it visible over other scenes
+    gsap.set(foil, { opacity: 1, scale: 1 });
   }
   function scratchAt(cx, cy) {
     const r = foil.getBoundingClientRect();
