@@ -10,12 +10,12 @@ export default {
 
   music: {
     enabled: true,      // background music on/off
-    volume: 0.25,       // 0–1, music level after the fade-in
+    volume: 0.4,        // 0–1, music level after the fade-in
     duckTo: 0.5,        // multiplier while dings / doors play (~ -6 dB)
   },
   sfxVolume: 0.8,
 
-  /** Show "Add to calendar" + "Directions" buttons under the venue (scene 7). */
+  /** Show "Add to calendar" + "Directions" + "Style guide" buttons under the venue (scene 7). */
   showActions: true,
 
   colors: {
@@ -72,7 +72,7 @@ export default {
       brideParents: '( D/O ASMA & YUSUF BATLIWALA )',
       hint: 'Scroll',
     },
-    s6: { hint: 'Pull to reveal' },
+    s6: { hint: 'Pull the strings to open' },
     s7: {
       inshallah: 'Inshallah on',
       day: 25,
@@ -83,6 +83,10 @@ export default {
       venue: ['ISLAM GYMKHANA GROUND ,', 'MARINE DRIVE'],
       calendar: 'Add to calendar',
       directions: 'Directions',
+      styleGuide: 'Style guide',
+      scratch: 'Scratch to reveal',
+      scratchSub: 'the date',
+      scratchHint: 'Scratch the gold',
       hint: 'Scroll',
     },
     s8: {

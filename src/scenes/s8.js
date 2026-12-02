@@ -5,7 +5,7 @@ import { L } from '../core/layout.js';
 import { twinkles, sheen } from '../core/ambient.js';
 import * as audio from '../core/audio.js';
 import * as fx from '../core/textfx.js';
-import { scaffold, lazyImg, el, onion, anchor, setScript, fitText } from './common.js';
+import { scaffold, lazyImg, el, onion, letter, fitGroup } from './common.js';
 import { onLayout } from '../core/layout.js';
 
 const m = M.s8;
@@ -37,34 +37,20 @@ export function createS8(app) {
 
   // text on the closed doors (board coords; verified inside the visible area at every test width)
   const tx = (d0x + d1x) / 2 + 0.004;
-  const regards = anchor(board, tx, 0.4245, 'caps', { fontSize: 'calc(var(--u) * 45)', fontWeight: 500, letterSpacing: '.11em', color: 'var(--regards)' });
-  regards.textContent = t8.regards;
-  const fam1 = anchor(board, tx - 0.005, 0.489, 'script', { fontSize: 'calc(var(--u) * 104)', color: 'var(--rose2)' });
-  fam1.textContent = t8.families[0];
-  const amp = anchor(board, tx, 0.54, 'script amp', { fontSize: 'calc(var(--u) * 92)', color: 'var(--rose2)' });
-  amp.textContent = t8.families[1];
-  const fam2 = anchor(board, tx - 0.005, 0.6, 'script', { fontSize: 'calc(var(--u) * 104)', color: 'var(--rose2)' });
-  fam2.textContent = t8.families[2];
-  const wm = el('div', 'abs', s.overlay, { text: config.text.watermark, style: {
-    left: '50%', top: `min(calc(var(--by) + var(--bh) * 0.8665), calc(var(--fh) - var(--sab) - 92px))`, transform: 'translate(-50%,-50%)',
-    font: '600 max(9px, calc(var(--u) * 26)) / 1 var(--serif)', letterSpacing: '.12em', color: '#fff8ef', textShadow: '0 1px 3px rgba(120,80,50,.35)', opacity: 0, whiteSpace: 'nowrap',
-  } });
+  const group = el('div', 'abs', board, { style: { inset: 0, pointerEvents: 'none' } });
+  const regards = letter(group, 's8', 'regards', 'caps');
+  const fam1 = letter(group, 's8', 'fam1', 'script');
+  const amp = letter(group, 's8', 'amp', 'script');
+  const fam2 = letter(group, 's8', 'fam2', 'script');
   const replay = el('button', 'pearl-btn', s.overlay, { type: 'button', html: `<svg viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.3-5.4"/><path d="M4.5 4.5v4h4"/></svg><span>${t8.replay}</span>` });
-  Object.assign(replay.style, { position: 'absolute', left: '50%', bottom: 'calc(var(--sab) + max(4%, 22px))', opacity: 0, pointerEvents: 'none' });
+  Object.assign(replay.style, { position: 'absolute', left: '50%', bottom: 'calc(var(--sab) + max(6.5%, 46px))', opacity: 0, pointerEvents: 'none' });
   gsap.set(replay, { xPercent: -50 });
   replay.addEventListener('click', (e) => { e.stopPropagation(); if (state === 'done') { audio.play('click'); app.replay(); } });
   if (app.debug) onion(board, 'o8');
 
-  const words = [regards, fam1, amp, fam2];
-  const sizeWords = () => {
-    const doorW = (d1x - d0x) * L.bw * 0.9, max = Math.min(doorW, L.fw - 28);
-    fitText(regards, 285 * L.u, max);
-    const fs = Math.min(fitText(fam1, 425 * L.u, max), fitText(fam2, 430 * L.u, max));
-    fam1.style.fontSize = fam2.style.fontSize = fs + 'px';
-    amp.style.fontSize = fs * 0.86 + 'px';
-  };
-  onLayout(sizeWords);
-  sizeWords();
+  const words = [regards, fam1, amp, fam2].filter(Boolean);
+  onLayout(() => fitGroup(group, words));
+  fitGroup(group, words);
   // camera that makes the door opening fill the frame (scene 7 shows through it)
   const zoomIn = () => {
     const hx0 = L.bx + d0x * L.bw, hx1 = L.bx + d1x * L.bw, hy0 = L.by + d0y * L.bh, hy1 = L.by + d1y * L.bh;
@@ -78,11 +64,12 @@ export function createS8(app) {
     id: 8, root, rig: s.rig, cam, board, backdrop: 's8', zoomIn,
     reset() {
       state = 'idle';
-      gsap.killTweensOf([cam, leafL, leafR, replay, wm, seamShadow, ...words, ...rings]);
+      gsap.killTweensOf([cam, leafL, leafR, replay, seamShadow, ...words, ...rings]);
       gsap.set(s.rig, { x: 0, y: 0, opacity: 1 });
       gsap.set(cam, { ...zoomIn(), transformOrigin: '50% 50%' });
       gsap.set(leafL, { xPercent: -101 }); gsap.set(leafR, { xPercent: 101 });
-      gsap.set([...words, wm, replay, seamShadow, ...rings], { opacity: 0 });
+      gsap.set([replay, seamShadow, ...rings], { opacity: 0 });
+      fx.hideAll(words);
       replay.style.pointerEvents = 'none';
     },
     /** doors close over scene 7, the camera pulls back, the message writes itself */
@@ -104,11 +91,10 @@ export function createS8(app) {
     write() {
       state = 'writing';
       const q = fx.sequence((s2) => {
-        s2.add(fx.caps(regards), 0);
-        s2.add(fx.script(fam1, { dur: 1.5 }), 0.7);
-        s2.fromTo(amp, { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.8, ease: 'back.out(2)' }, 1.9);
-        s2.add(fx.script(fam2, { dur: 1.5 }), 2.3);
-        s2.to(wm, { opacity: 0.9, duration: 0.8 }, 3.2);
+        s2.add(fx.capsImg(regards), 0);
+        s2.add(fx.scriptImg(fam1, { dur: 1.5 }), 0.7);
+        s2.add(fx.bloom(amp), 1.9);
+        s2.add(fx.scriptImg(fam2, { dur: 1.5 }), 2.3);
       });
       q.eventCallback('onComplete', () => scene.finish());
     },

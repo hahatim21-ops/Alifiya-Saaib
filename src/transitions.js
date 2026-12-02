@@ -260,7 +260,7 @@ export async function curtainDrop(app) {
   s7.root.style.zIndex = 2;
   s7.root.classList.add('on');
   app.current = s6;
-  app.setBackdrop('s6-left');
+  app.setBackdrop('s6');
   app.busy = false;
   s6.enter();
 }

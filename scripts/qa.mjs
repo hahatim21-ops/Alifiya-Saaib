@@ -107,8 +107,23 @@ for (const [w, h] of sizes) {
     await at(0.4, 'curtain-opening', 0.3); await at(0.9, 'curtain-opening-mid', 0.3); await at(1.5, 'curtain-open-end', 0.3);
     await slow(1);
     await until(() => window.__app.current.id === 7);
-    await wait(2500); await shot('s7-revealing');
-    await wait(4500); await shot('s7-ready');
+    await wait(2600); await shot('s7-foil');
+    // scratch the gold foil in a few zig-zag strokes
+    const fb = await page.evaluate(() => { const r = document.querySelector('#s7 .foil').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
+    await page.mouse.move(fb.x + fb.w * 0.1, fb.y + fb.h * 0.2); await page.mouse.down();
+    for (let row = 0; row < 5; row++) {
+      const y = fb.y + fb.h * (0.15 + row * 0.18);
+      for (let i = 0; i <= 10; i++) { await page.mouse.move(fb.x + fb.w * (row % 2 ? 0.95 - i * 0.085 : 0.05 + i * 0.085), y); await wait(14); }
+      if (row === 1) await shot('s7-scratching');
+    }
+    await page.mouse.up();
+    await wait(900); await shot('s7-date-revealed');
+    await until(() => window.__app.scenes[7].tip.el.style.opacity !== '0', null, 12000).catch(() => {});
+    await wait(1200); await shot('s7-ready');
+    // style guide sheet
+    const sgb = await page.evaluate(() => { const b = [...document.querySelectorAll('#s7 .pearl-btn')].pop().getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; });
+    await page.mouse.click(sgb[0], sgb[1]); await wait(900); await shot('style-guide');
+    await page.mouse.click(F.x + 30, F.y + 30); await wait(600);
 
     // ── 7 → 8 doors close
     await page.mouse.wheel(0, 120);

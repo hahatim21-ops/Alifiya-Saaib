@@ -43,6 +43,7 @@ def load(stem, mode="RGB"):
 
 # ----------------------------------------------------------------- export
 def export(arr, name, widths=(1080, 1620), alpha=False, sharpen=True):
+    widths = tuple(int(w) for w in widths)
     im = Image.fromarray(arr)
     W, H = im.size
     if os.environ.get("PLATES_ONLY"):
@@ -105,6 +106,50 @@ def remove_text(img, mask, radius=7):
 def save_debug(arr, name):
     Image.fromarray(arr).save(os.path.join(DEBUG, name + ".jpg"), quality=85)
 
+
+
+# ----------------------------------------------------------------- original lettering as layers
+def lettering(src, scene, regions, core_rule, grow_rule, scale=1.0, pad=6):
+    """Cut the artwork's own lettering out as RGBA layers, one per region (board px boxes at 1080x1920).
+    Strokes are found by a strict colour rule (core) and grown into their anti-aliased edges (grow)."""
+    H, W = src.shape[:2]
+    lab = cv2.cvtColor(src, cv2.COLOR_RGB2LAB).astype(np.int16)
+    L, A, B = lab[..., 0], lab[..., 1] - 128, lab[..., 2] - 128
+    kk = int(41 * scale * (2.2 if scale > 1.2 else 1)) | 1          # big glyphs need a wider background estimate
+    G = cv2.medianBlur(lab[..., 0].astype(np.uint8), min(kk, 255)).astype(np.int16)
+    regions = {k: (v if isinstance(v, list) else [v]) for k, v in regions.items()}
+    inbox = np.zeros((H, W), bool)
+    for boxes in regions.values():
+        for (x0, y0, x1, y1) in boxes:
+            inbox[int(y0 * scale):int(y1 * scale), int(x0 * scale):int(x1 * scale)] = True
+    core = (core_rule(L, A, B, G) & inbox).astype(np.uint8)
+    n, lbl, st, cen = cv2.connectedComponentsWithStats(core)
+    grow = grow_rule(L, A, B, G)
+    out = {}
+    names = list(regions)
+    owner = np.full(n, -1)
+    for i in range(1, n):
+        if st[i, 4] < max(6, int(10 * scale * scale)): continue
+        cx, cy = cen[i] / scale
+        for j, nm in enumerate(names):
+            if any(x0 <= cx < x1 and y0 <= cy < y1 for (x0, y0, x1, y1) in regions[nm]): owner[i] = j; break
+        if owner[i] < 0: continue
+    k = max(3, int(round(11 * scale)) | 1)   # reach thin serifs / hairlines that the strict core misses
+    for j, nm in enumerate(names):
+        mine = np.isin(lbl, np.nonzero(owner == j)[0]).astype(np.uint8)
+        if mine.sum() == 0: continue
+        near = cv2.dilate(mine, np.ones((k, k), np.uint8))
+        m = ((near > 0) & (grow | (mine > 0))).astype(np.uint8) * 255
+        m = cv2.dilate(m, np.ones((3, 3), np.uint8))
+        a = cv2.GaussianBlur(m, (0, 0), 0.9 * scale)
+        ys, xs = np.nonzero(a > 8)
+        x0, x1 = max(0, xs.min() - pad), min(W, xs.max() + pad + 1)
+        y0, y1 = max(0, ys.min() - pad), min(H, ys.max() + pad + 1)
+        rgba = np.dstack([src[y0:y1, x0:x1], a[y0:y1, x0:x1]])
+        name = f"{scene}-t-{nm}"
+        add(name, export(rgba, name, widths=(x1 - x0,), alpha=True, sharpen=False))
+        out[nm] = [round(x0 / W, 5), round(y0 / H, 5), round(x1 / W, 5), round(y1 / H, 5)]
+    return out
 
 # =================================================================== SCENES
 manifest = {"images": {}, "measure": {}, "warnings": warnings}
@@ -195,8 +240,9 @@ if s3 is None:
     s3 = load("3"); warnings.append("3-clean missing: using 3 with baked text")
 m_caps = text_mask(s3, [s3_title_boxes["caps"]], lambda L, A, B, G: L > G + 10, dil=3)
 m_scr = text_mask(s3, [s3_title_boxes["script"], s3_title_boxes["desc"]], lambda L, A, B, G: L < G - 7, dil=3)
-m_wm = text_mask(s3, [s3_title_boxes["wm"]], lambda L, A, B, G: L > G + 8, dil=3)
+m_wm = np.zeros(s3.shape[:2], np.uint8); m_wm[905:1262, 1022:1066] = 255   # vertical credit on plain sage wall: fill the whole strip (the credit is shown live)
 m3 = m_caps | m_scr | m_wm
+Image.fromarray(m_caps | m_scr).save(os.path.join(DEBUG, 'mask3.png'))
 if m3.sum() > 255 * 400:
     s3_plate = remove_text(s3, m3)
     warnings.append("3-clean still contains text -> generated text-free plate")
@@ -285,31 +331,17 @@ boxes5 = [(50, 380, 1035, 860), (60, 925, 600, 1175), (470, 1110, 1015, 1430), (
           (620, 1855, 990, 1905)]
 boxes5.append((440, 1480, 640, 1550))   # heart flourish (redrawn live as SVG)
 m5 = text_mask(s5, boxes5, lambda L, A, B, G: (L < 182) | (L < G - 12), dil=4)
+Image.fromarray(m5).save(os.path.join(DEBUG, 'mask5.png'))
 s5_plate = remove_text(s5, m5, radius=6)
 save_debug(s5_plate, "s5-plate")
 add("s5", export(s5_plate, "s5"))
 
 # ---------------------------------------------------------------- scene 6 (curtain)
+# Shown whole (never cropped), fitted to the frame width; the page splits it at its centre seam.
 s6p = find("6-portrait")
-s6 = load("6")
-if s6p:
-    c6 = np.asarray(Image.open(s6p).convert("RGB"))
-    seam6 = c6.shape[1] // 2
-    halfL, halfR = c6[:, :seam6], c6[:, seam6:]
-else:
-    # split the landscape curtain at its centre seam; each half is a full drape (tassel on the outer edge)
-    seam6 = 836
-    halfL, halfR = s6[:, :seam6], s6[:, seam6:]
-    warnings.append("6-portrait missing: split landscape curtain into two drapes (Lanczos + sharpen upscale)")
-for nm, half in (("s6-left", halfL), ("s6-right", halfR)):
-    H = half.shape[0]
-    t = 1920 / H
-    up = Image.fromarray(half).resize((round(half.shape[1] * t), 1920), Image.LANCZOS)
-    up = up.filter(ImageFilter.UnsharpMask(radius=1.6, percent=60, threshold=2))
-    arr = np.asarray(up)
-    info = export(arr, nm, widths=(arr.shape[1] // 2, arr.shape[1]), sharpen=False)
-    add(nm, info)
-manifest["measure"]["s6"] = {"halfW": halfL.shape[1] / halfL.shape[0]}  # width / height of a drape
+c6 = np.asarray(Image.open(s6p).convert("RGB")) if s6p else load("6")
+add("s6", export(c6, "s6", widths=(1080, c6.shape[1]) if c6.shape[1] > 1180 else (c6.shape[1],)))
+manifest["measure"]["s6"] = {"aspect": c6.shape[1] / c6.shape[0]}
 
 # ---------------------------------------------------------------- scene 7
 s7 = load("7-clean")
@@ -318,6 +350,7 @@ boxes7 = [tuple(int(v * k7) for v in b) for b in [
     (310, 600, 1130, 750), (225, 830, 600, 1075), (940, 990, 1125, 1070), (430, 1020, 1180, 1240),
     (335, 1290, 1115, 1372), (225, 1430, 1275, 1600), (50, 2450, 530, 2510)]]
 m7 = text_mask(s7, boxes7, lambda L, A, B, G: (L < 152) | (L < G - 18), dil=4)
+Image.fromarray(to_board(m7)).save(os.path.join(DEBUG, 'mask7.png'))
 s7_plate = remove_text(s7, m7, radius=8)
 s7b = to_board(s7_plate)
 save_debug(s7b, "s7-plate")
@@ -330,6 +363,7 @@ sage8 = cv2.cvtColor(s8[1300:1340, 450:520], cv2.COLOR_RGB2LAB).reshape(-1, 3).a
 sageAB = (sage8[1] - 128) - (sage8[2] - 128)
 m8 = text_mask(s8, boxes8[:2], lambda L, A, B, G: (L < 100) | (((A - B) > sageAB + 7) & (L < 178)) | ((L < G - 10) & ((A - B) > sageAB + 2)), dil=4,
                exclude=[(593, 860, 601, 1240)])
+Image.fromarray(m8).save(os.path.join(DEBUG, 'mask8.png'))
 m8[1650:1690, 336:706] = 255          # watermark band on the plain marble sill: fill entirely
 s8_plate = remove_text(s8, m8, radius=7)
 
@@ -395,6 +429,91 @@ manifest["measure"]["s8"] = {
     "panel": [60 / 1080, 735 / 1920, 212 / 1080, 1250 / 1920],
     "buttons": [[136 / 1080, 868 / 1920, 26 / 1080], [136 / 1080, 1130 / 1920, 26 / 1080]],
 }
+
+# ---------------------------------------------------------------- original lettering layers
+dark = lambda L, A, B, G: L < G - 6
+t3 = lettering(s3, "s3", {"caps": (340, 168, 770, 224)}, lambda L, A, B, G: L > G + 18, lambda L, A, B, G: L > G + 5)
+t3.update(lettering(s3, "s3", {"names": [(230, 224, 900, 343), (296, 343, 470, 412)]}, lambda L, A, B, G: L < G - 25, dark))
+manifest["measure"]["s3"]["text"] = t3
+
+# ---------------------------------------------------------------- the bride, cut out for her twirl
+BRIDE = [(560, 803), (592, 803), (600, 846), (632, 842), (668, 853), (692, 880), (722, 950), (752, 1050), (777, 1150),
+         (797, 1250), (807, 1350), (812, 1450), (814, 1550), (812, 1650), (802, 1702), (560, 1708), (330, 1698),
+         (311, 1642), (321, 1552), (344, 1470), (374, 1402), (399, 1342), (424, 1290), (444, 1210), (461, 1122),
+         (479, 1042), (496, 962), (505, 915), (520, 870), (545, 828)]
+def bride_mask(img):
+    H, W = img.shape[:2]
+    poly = np.zeros((H, W), np.uint8)
+    cv2.fillPoly(poly, [np.array(BRIDE, np.int32)], 255)
+    gc = np.full((H, W), cv2.GC_BGD, np.uint8)
+    gc[cv2.dilate(poly, np.ones((29, 29), np.uint8)) > 0] = cv2.GC_PR_BGD
+    gc[poly > 0] = cv2.GC_PR_FGD
+    gc[cv2.erode(poly, np.ones((31, 31), np.uint8)) > 0] = cv2.GC_FGD
+    bgd = np.zeros((1, 65), np.float64); fgd = np.zeros((1, 65), np.float64)
+    x0, y0, x1, y1 = 260, 760, 880, 1740            # run GrabCut on the car region only (fast, local colour model)
+    sub_gc = gc[y0:y1, x0:x1].copy()
+    cv2.grabCut(cv2.cvtColor(img[y0:y1, x0:x1], cv2.COLOR_RGB2BGR), sub_gc, None, bgd, fgd, 5, cv2.GC_INIT_WITH_MASK)
+    m = np.zeros((H, W), np.uint8)
+    m[y0:y1, x0:x1] = np.where((sub_gc == cv2.GC_FGD) | (sub_gc == cv2.GC_PR_FGD), 255, 0)
+    m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
+    m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
+    # never stray far from the traced outline
+    m &= cv2.dilate(poly, np.ones((15, 15), np.uint8))
+    m |= cv2.erode(poly, np.ones((21, 21), np.uint8))
+    n, l, st, _ = cv2.connectedComponentsWithStats((m > 0).astype(np.uint8))
+    if n > 1:
+        i = 1 + np.argmax(st[1:, 4]); m = np.where(l == i, 255, 0).astype(np.uint8)
+    m = cv2.erode(m, np.ones((3, 3), np.uint8))       # choke 1px
+    return cv2.GaussianBlur(m, (0, 0), 1.3), poly       # feather
+bm, bpoly = bride_mask(s3_plate)
+save_debug(np.where(bm[..., None] > 128, s3_plate, (s3_plate * 0.3).astype(np.uint8))[760:1740, 260:880], "s3-bride-mask")
+BX0, BY0, BX1, BY1 = 280, 780, 840, 1730
+bride_rgba = np.dstack([s3_plate, bm])[BY0:BY1, BX0:BX1]
+add("s3-bride", export(bride_rgba, "s3-bride", widths=(BX1 - BX0,), alpha=True, sharpen=False))
+# skirt only (for the outward flare): the bride below her waist, fading in over 70px
+ramp = np.clip((np.arange(BY0, BY1) - 1225) / 70.0, 0, 1)[:, None]
+skirt_rgba = bride_rgba.copy(); skirt_rgba[..., 3] = (skirt_rgba[..., 3] * ramp).astype(np.uint8)
+add("s3-skirt", export(skirt_rgba, "s3-skirt", widths=(BX1 - BX0,), alpha=True, sharpen=False))
+# patch: the car with the bride painted out, seen only in the slivers her sway uncovers
+hole = cv2.dilate((bm > 20).astype(np.uint8) * 255, np.ones((25, 25), np.uint8))
+small = cv2.resize(s3_plate, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA)
+hs = cv2.resize(hole, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_NEAREST)
+filled = cv2.inpaint(small, hs, 9, cv2.INPAINT_TELEA)
+filled = cv2.GaussianBlur(cv2.resize(filled, (s3_plate.shape[1], s3_plate.shape[0]), interpolation=cv2.INTER_CUBIC), (0, 0), 2)
+# composite only where the bride was (+ a few px): outside her, the original art is already right
+pa = cv2.GaussianBlur(cv2.dilate((bm > 20).astype(np.uint8) * 255, np.ones((7, 7), np.uint8)), (0, 0), 1.5)
+patch_rgba = np.dstack([filled, pa])[BY0 - 20:BY1 + 10, BX0 - 30:BX1 + 30]
+add("s3-patch", export(patch_rgba, "s3-patch", widths=(patch_rgba.shape[1],), alpha=True, sharpen=False))
+save_debug(np.dstack([filled])[BY0 - 20:BY1 + 10, BX0 - 30:BX1 + 30], "s3-patch")
+manifest["measure"]["s3"]["brideRect"] = [BX0 / 1080, BY0 / 1920, BX1 / 1080, BY1 / 1920]
+manifest["measure"]["s3"]["patchRect"] = [(BX0 - 30) / 1080, (BY0 - 20) / 1920, (BX1 + 30) / 1080, (BY1 + 10) / 1920]
+manifest["measure"]["s3"]["pivot"] = [575 / 1080, 828 / 1920]
+manifest["measure"]["s3"]["waist"] = [585 / 1080, 1235 / 1920]
+manifest["measure"]["s5"] = {"text": lettering(s5, "s5", {
+    "b1": (40, 378, 1045, 437), "b2": (40, 437, 1045, 512), "g1": (40, 520, 1045, 572), "g2": (40, 572, 1045, 613),
+    "g3": (40, 613, 1045, 680), "i1": (40, 700, 1045, 752), "i2": (40, 752, 1045, 803), "i3": (40, 803, 1045, 862),
+    "groom": (45, 905, 492, 1092), "groomP": (60, 1092, 466, 1185), "amp": (466, 1092, 622, 1200),
+    "bride": (570, 1165, 1035, 1434), "brideP": (612, 1434, 995, 1478), "brideP2": (612, 1478, 995, 1520),
+    "heart": (436, 1478, 646, 1556)}, lambda L, A, B, G: (L < 160) & (L < G - 30), lambda L, A, B, G: L < G - 8)}
+s7k = s7.shape[1] / 1080
+manifest["measure"]["s7"] = {"text": lettering(s7, "s7", {
+    "inshallah": (220, 440, 860, 570), "day": (160, 610, 396, 805), "th": (396, 610, 462, 690),
+    "year": (690, 728, 850, 802), "month": (300, 762, 905, 940), "time": (240, 952, 845, 1032),
+    "venue1": (160, 1060, 965, 1125), "venue2": (160, 1125, 965, 1202)},
+    lambda L, A, B, G: (L < 150) & (L < G - 30), lambda L, A, B, G: L < G - 8, scale=s7k)}
+SEAM8 = np.zeros(s8.shape[:2], bool); SEAM8[:, 592:603] = True   # the doors' centre seam is not lettering
+t8 = lettering(s8, "s8", {"regards": (450, 770, 775, 852), "fam1": (350, 858, 835, 997), "amp": (500, 997, 700, 1088),
+    "fam2": (350, 1088, 835, 1252)},
+    lambda L, A, B, G: ((L < 110) | (((A - B) > sageAB + 10) & (L < 152))) & ~SEAM8,
+    lambda L, A, B, G: ((L < G - 6) | ((A - B) > sageAB + 4)) & ~SEAM8)
+manifest["measure"]["s8"]["text"] = t8
+
+# ---------------------------------------------------------------- style guide card
+sg = find("style-guide")
+if sg:
+    sga = np.asarray(Image.open(sg).convert("RGB"))
+    add("style-guide", export(sga, "style-guide", widths=(sga.shape[1],)))
+    manifest["measure"]["styleGuide"] = {"aspect": sga.shape[1] / sga.shape[0]}
 
 # ---------------------------------------------------------------- OG image + debug originals
 og = Image.fromarray(s3).crop((0, 140, 1080, 140 + 567)).resize((1200, 630), Image.LANCZOS)

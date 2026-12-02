@@ -3,7 +3,8 @@
 ## Artwork
 All illustrations are the couple's own invitation artwork (8 images in `../source-images`),
 designed by **@BESPOKEDESIGNS._** — the designer's credit is kept on every scene as in the originals.
-Derived files in `public/assets/` (text-free plates, door leaves, curtain drapes, floral garland crop)
+Derived files in `public/assets/` (text-free plates, the artwork's own lettering cut out line by line,
+the bride cut out for her twirl, door leaves, the curtain, the floral garland crop, the style-guide card)
 are generated from those images by `scripts/prepare_assets.py`. The originals are never modified.
 
 ## Sound effects — `public/audio/sfx.*`
@@ -23,14 +24,13 @@ recordings), so there is nothing to license or attribute.
 | `clink` | pearl clink | synthesised in this project |
 | `whoosh` | soft whoosh (camera pan) | synthesised in this project |
 | `shimmer` | sparkle shimmer (twirl) | synthesised in this project |
+| `scratch` | scratch-card rub | synthesised in this project |
 
 ## Music — `public/audio/music.*`
-A **placeholder** gentle piano + string-pad loop (D major, 64 bpm, ~29 s, seamless) **composed and
-synthesised by `scripts/make-audio.mjs`** — original to this project, no licence needed.
-
-To use a real track: put a royalty-free instrumental you are licensed to use (e.g. from Pixabay Music,
-whose licence allows this use without attribution) at `../source-audio/music.mp3`, then run
-`npm run audio`. Record its title, artist, source URL and licence here.
+The track from the reference invitation at https://faeqandhaniyah.vercel.app/ (`a/song.mp3`, 2:51,
+128 kb/s, no title/artist tags), used at the couple's request and stored in `../source-audio/music.mp3`.
+Its title, artist and licence are **not recorded in the file** — please confirm you have the right to
+use it, and note the details here. To swap it, replace `../source-audio/music.mp3` and run `npm run audio`.
 
 ## Fonts (self-hosted via @fontsource, SIL Open Font License 1.1)
 - **Pinyon Script** — Nicole Fally

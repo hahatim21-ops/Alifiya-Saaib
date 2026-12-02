@@ -1,5 +1,6 @@
 import { gsap } from 'gsap';
-import { load, url, debugUrl } from '../core/assets.js';
+import { load, url, debugUrl, M as MEASURE } from '../core/assets.js';
+import { L as LAYOUT, visibleBoard } from '../core/layout.js';
 
 export const el = (tag, cls, parent, attrs) => {
   const e = document.createElement(tag);
@@ -116,4 +117,39 @@ export function fitText(elm, targetPx, maxPx = Infinity, minPx = 8) {
   const size = Math.max(minPx, (100 * Math.min(targetPx, maxPx)) / w);
   elm.style.fontSize = size + 'px';
   return size;
+}
+
+// ── original lettering (cut from the artwork by prepare_assets.py) ─────────────────────────────
+/** Place one lettering layer at its exact board rect. kind: 'caps' | 'script' */
+export function letter(parent, scene, name, kind = 'caps') {
+  const r = MEASURE[scene] && MEASURE[scene].text && MEASURE[scene].text[name];
+  if (!r) return null;
+  const box = el('div', 'abs ltr ' + kind, parent, { style: {
+    left: r[0] * 100 + '%', top: r[1] * 100 + '%', width: (r[2] - r[0]) * 100 + '%', height: (r[3] - r[1]) * 100 + '%', opacity: 0,
+  } });
+  const inner = el('div', 'abs', box, { style: { inset: 0 } });
+  const img = lazyImg(inner, `${scene}-t-${name}`, 'abs');
+  Object.assign(img.style, { inset: 0, width: '100%', height: '100%' });
+  box.inner = inner;
+  box.kind = kind;
+  box.rect = r;
+  return box;
+}
+
+/** Keep a group of lettering layers inside the visible frame (scales the group down only if needed). */
+export function fitGroup(group, boxes, margin = 12) {
+  const rs = boxes.filter(Boolean).map((b) => b.rect);
+  if (!rs.length) return;
+  const u0 = Math.min(...rs.map((r) => r[0])), u1 = Math.max(...rs.map((r) => r[2]));
+  const v0 = Math.min(...rs.map((r) => r[1])), v1 = Math.max(...rs.map((r) => r[3]));
+  const vis = visibleBoard();
+  const m = margin / LAYOUT.bw;
+  const avail = (vis.u1 - vis.u0) - 2 * m;
+  const k = Math.min(1, avail / (u1 - u0));
+  const cx = (u0 + u1) / 2, cy = (v0 + v1) / 2;
+  let lo = cx - (k * (u1 - u0)) / 2, hi = cx + (k * (u1 - u0)) / 2, dx = 0;
+  if (lo < vis.u0 + m) dx = vis.u0 + m - lo;
+  if (hi + dx > vis.u1 - m) dx = vis.u1 - m - hi;
+  group.style.transformOrigin = `${cx * 100}% ${cy * 100}%`;
+  group.style.transform = `translateX(${(dx * 100).toFixed(3)}%) scale(${k.toFixed(4)})`;
 }

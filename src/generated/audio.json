@@ -44,7 +44,11 @@
   "shimmer": [
    16080,
    2200
+  ],
+  "scratch": [
+   18530,
+   220
   ]
  },
- "music": "generated"
+ "music": "source-audio/music.mp3"
 }

@@ -112,6 +112,56 @@ export function sequence(build) {
 // (a caller may replace a timeline's onComplete, so prune by progress rather than trusting callbacks)
 function prune() { [...running].forEach((tl) => { if (tl.progress() >= 1 || !tl.isActive() && tl.progress() === 0 && tl.paused()) running.delete(tl); }); }
 
+/** Lettering layers (images of the artwork's own text). */
+export function capsImg(boxes, { delay = 0, stagger = 0.22, dur = 1.0 } = {}) {
+  const tl = gsap.timeline({ delay });
+  [].concat(boxes).filter(Boolean).forEach((b, i) => {
+    tl.fromTo(b, { opacity: 0, y: 10, filter: 'blur(5px)' }, { opacity: 1, y: 0, filter: 'blur(0px)', duration: dur, ease: 'power3.out', clearProps: 'filter' }, i * stagger);
+    if (!reduced()) tl.fromTo(b.inner, { scaleX: 1.07 }, { scaleX: 1, duration: dur * 1.1, ease: 'power3.out' }, i * stagger);
+  });
+  return track(tl);
+}
+
+export function scriptImg(b, { delay = 0, dur = 1.4 } = {}) {
+  const tl = gsap.timeline({ delay });
+  if (!b) return track(tl);
+  const inner = b.inner;
+  inner.classList.add('wipe-img');
+  inner.classList.remove('done');
+  let glint = b.querySelector('.glint');
+  if (!glint) { glint = document.createElement('span'); glint.className = 'glint'; b.appendChild(glint); }
+  tl.set(b, { opacity: 1, y: 0 });
+  if (reduced()) {
+    tl.fromTo(b, { opacity: 0 }, { opacity: 1, duration: 0.6 });
+    tl.set(inner, { '--p': 1 });
+  } else {
+    tl.fromTo(inner, { '--p': 0 }, { '--p': 1, duration: dur, ease: 'power1.inOut' }, 0);
+    tl.fromTo(glint, { x: 0, opacity: 0 }, { x: () => b.offsetWidth * 0.9, duration: dur, ease: 'power1.inOut' }, 0);
+    tl.to(glint, { opacity: 1, duration: dur * 0.2 }, 0);
+    tl.to(glint, { opacity: 0, duration: dur * 0.3 }, dur * 0.7);
+  }
+  tl.call(() => inner.classList.add('done'));
+  return track(tl);
+}
+
+export function bloom(b, { delay = 0, dur = 0.9 } = {}) {
+  return track(gsap.timeline({ delay }).fromTo(b, { opacity: 0, scale: 0.6, filter: 'blur(6px)' }, { opacity: 1, scale: 1, filter: 'blur(0px)', duration: dur, ease: 'back.out(2)', clearProps: 'filter' }));
+}
+
+/** Show lettering layers in their finished state. */
+export function showAll(boxes) {
+  boxes.filter(Boolean).forEach((b) => {
+    gsap.set(b, { opacity: 1, y: 0, scale: 1 });
+    gsap.set(b.inner, { scaleX: 1, '--p': 1 });
+    b.inner.classList.add('done');
+  });
+}
+
+/** Hide lettering layers (before a reveal). */
+export function hideAll(boxes) {
+  boxes.filter(Boolean).forEach((b) => { gsap.set(b, { opacity: 0 }); b.inner.classList.remove('done'); });
+}
+
 export function isRunning() { prune(); return running.size > 0; }
 
 export function completeAll() {

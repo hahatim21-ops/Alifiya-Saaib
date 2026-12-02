@@ -114,24 +114,14 @@
     1620
    ]
   },
-  "s6-left": {
-   "name": "s6-left",
-   "w": 1706,
-   "h": 1920,
+  "s6": {
+   "name": "s6",
+   "w": 1671,
+   "h": 941,
    "alpha": false,
    "widths": [
-    853,
-    1706
-   ]
-  },
-  "s6-right": {
-   "name": "s6-right",
-   "w": 1704,
-   "h": 1920,
-   "alpha": false,
-   "widths": [
-    852,
-    1704
+    1080,
+    1671
    ]
   },
   "s7": {
@@ -179,6 +169,303 @@
    "alpha": false,
    "widths": [
     269
+   ]
+  },
+  "s3-t-caps": {
+   "name": "s3-t-caps",
+   "w": 434,
+   "h": 67,
+   "alpha": true,
+   "widths": [
+    434
+   ]
+  },
+  "s3-t-names": {
+   "name": "s3-t-names",
+   "w": 695,
+   "h": 188,
+   "alpha": true,
+   "widths": [
+    695
+   ]
+  },
+  "s3-bride": {
+   "name": "s3-bride",
+   "w": 560,
+   "h": 950,
+   "alpha": true,
+   "widths": [
+    560
+   ]
+  },
+  "s3-skirt": {
+   "name": "s3-skirt",
+   "w": 560,
+   "h": 950,
+   "alpha": true,
+   "widths": [
+    560
+   ]
+  },
+  "s3-patch": {
+   "name": "s3-patch",
+   "w": 620,
+   "h": 980,
+   "alpha": true,
+   "widths": [
+    620
+   ]
+  },
+  "s5-t-b1": {
+   "name": "s5-t-b1",
+   "w": 878,
+   "h": 52,
+   "alpha": true,
+   "widths": [
+    878
+   ]
+  },
+  "s5-t-b2": {
+   "name": "s5-t-b2",
+   "w": 986,
+   "h": 50,
+   "alpha": true,
+   "widths": [
+    986
+   ]
+  },
+  "s5-t-g1": {
+   "name": "s5-t-g1",
+   "w": 871,
+   "h": 50,
+   "alpha": true,
+   "widths": [
+    871
+   ]
+  },
+  "s5-t-g2": {
+   "name": "s5-t-g2",
+   "w": 263,
+   "h": 49,
+   "alpha": true,
+   "widths": [
+    263
+   ]
+  },
+  "s5-t-g3": {
+   "name": "s5-t-g3",
+   "w": 911,
+   "h": 49,
+   "alpha": true,
+   "widths": [
+    911
+   ]
+  },
+  "s5-t-i1": {
+   "name": "s5-t-i1",
+   "w": 846,
+   "h": 52,
+   "alpha": true,
+   "widths": [
+    846
+   ]
+  },
+  "s5-t-i2": {
+   "name": "s5-t-i2",
+   "w": 899,
+   "h": 52,
+   "alpha": true,
+   "widths": [
+    899
+   ]
+  },
+  "s5-t-i3": {
+   "name": "s5-t-i3",
+   "w": 511,
+   "h": 52,
+   "alpha": true,
+   "widths": [
+    511
+   ]
+  },
+  "s5-t-groom": {
+   "name": "s5-t-groom",
+   "w": 466,
+   "h": 167,
+   "alpha": true,
+   "widths": [
+    466
+   ]
+  },
+  "s5-t-groomP": {
+   "name": "s5-t-groomP",
+   "w": 372,
+   "h": 89,
+   "alpha": true,
+   "widths": [
+    372
+   ]
+  },
+  "s5-t-amp": {
+   "name": "s5-t-amp",
+   "w": 144,
+   "h": 111,
+   "alpha": true,
+   "widths": [
+    144
+   ]
+  },
+  "s5-t-bride": {
+   "name": "s5-t-bride",
+   "w": 428,
+   "h": 280,
+   "alpha": true,
+   "widths": [
+    428
+   ]
+  },
+  "s5-t-brideP": {
+   "name": "s5-t-brideP",
+   "w": 346,
+   "h": 48,
+   "alpha": true,
+   "widths": [
+    346
+   ]
+  },
+  "s5-t-brideP2": {
+   "name": "s5-t-brideP2",
+   "w": 231,
+   "h": 49,
+   "alpha": true,
+   "widths": [
+    231
+   ]
+  },
+  "s5-t-heart": {
+   "name": "s5-t-heart",
+   "w": 184,
+   "h": 71,
+   "alpha": true,
+   "widths": [
+    184
+   ]
+  },
+  "s7-t-inshallah": {
+   "name": "s7-t-inshallah",
+   "w": 1159,
+   "h": 239,
+   "alpha": true,
+   "widths": [
+    1159
+   ]
+  },
+  "s7-t-day": {
+   "name": "s7-t-day",
+   "w": 425,
+   "h": 323,
+   "alpha": true,
+   "widths": [
+    425
+   ]
+  },
+  "s7-t-th": {
+   "name": "s7-t-th",
+   "w": 106,
+   "h": 100,
+   "alpha": true,
+   "widths": [
+    106
+   ]
+  },
+  "s7-t-year": {
+   "name": "s7-t-year",
+   "w": 262,
+   "h": 115,
+   "alpha": true,
+   "widths": [
+    262
+   ]
+  },
+  "s7-t-month": {
+   "name": "s7-t-month",
+   "w": 1066,
+   "h": 323,
+   "alpha": true,
+   "widths": [
+    1066
+   ]
+  },
+  "s7-t-time": {
+   "name": "s7-t-time",
+   "w": 1088,
+   "h": 116,
+   "alpha": true,
+   "widths": [
+    1088
+   ]
+  },
+  "s7-t-venue1": {
+   "name": "s7-t-venue1",
+   "w": 1443,
+   "h": 114,
+   "alpha": true,
+   "widths": [
+    1443
+   ]
+  },
+  "s7-t-venue2": {
+   "name": "s7-t-venue2",
+   "w": 762,
+   "h": 101,
+   "alpha": true,
+   "widths": [
+    762
+   ]
+  },
+  "s8-t-regards": {
+   "name": "s8-t-regards",
+   "w": 297,
+   "h": 67,
+   "alpha": true,
+   "widths": [
+    297
+   ]
+  },
+  "s8-t-fam1": {
+   "name": "s8-t-fam1",
+   "w": 429,
+   "h": 133,
+   "alpha": true,
+   "widths": [
+    429
+   ]
+  },
+  "s8-t-amp": {
+   "name": "s8-t-amp",
+   "w": 95,
+   "h": 81,
+   "alpha": true,
+   "widths": [
+    95
+   ]
+  },
+  "s8-t-fam2": {
+   "name": "s8-t-fam2",
+   "w": 459,
+   "h": 151,
+   "alpha": true,
+   "widths": [
+    459
+   ]
+  },
+  "style-guide": {
+   "name": "style-guide",
+   "w": 1071,
+   "h": 1497,
+   "alpha": false,
+   "widths": [
+    1071
    ]
   }
  },
@@ -360,6 +647,40 @@
      0.40555555555555556,
      0.6770833333333334
     ]
+   ],
+   "text": {
+    "caps": [
+     0.30185,
+     0.08021,
+     0.7037,
+     0.1151
+    ],
+    "names": [
+     0.20278,
+     0.11198,
+     0.8463,
+     0.2099
+    ]
+   },
+   "brideRect": [
+    0.25925925925925924,
+    0.40625,
+    0.7777777777777778,
+    0.9010416666666666
+   ],
+   "patchRect": [
+    0.23148148148148148,
+    0.3958333333333333,
+    0.8055555555555556,
+    0.90625
+   ],
+   "pivot": [
+    0.5324074074074074,
+    0.43125
+   ],
+   "waist": [
+    0.5416666666666666,
+    0.6432291666666666
    ]
   },
   "s4": {
@@ -402,7 +723,7 @@
    "floorBand": 0.861244019138756
   },
   "s6": {
-   "halfW": 0.8884165781083954
+   "aspect": 1.77577045696068
   },
   "s8": {
    "door": [
@@ -429,13 +750,186 @@
      0.5885416666666666,
      0.024074074074074074
     ]
-   ]
+   ],
+   "text": {
+    "regards": [
+     0.42315,
+     0.40521,
+     0.69815,
+     0.4401
+    ],
+    "fam1": [
+     0.33704,
+     0.45729,
+     0.73426,
+     0.52656
+    ],
+    "amp": [
+     0.50648,
+     0.52656,
+     0.59444,
+     0.56875
+    ],
+    "fam2": [
+     0.32963,
+     0.56302,
+     0.75463,
+     0.64167
+    ]
+   }
+  },
+  "s5": {
+   "text": {
+    "b1": [
+     0.08148,
+     0.19688,
+     0.89444,
+     0.22396
+    ],
+    "b2": [
+     0.03889,
+     0.23281,
+     0.95185,
+     0.25885
+    ],
+    "g1": [
+     0.09537,
+     0.275,
+     0.90185,
+     0.30104
+    ],
+    "g2": [
+     0.37407,
+     0.29688,
+     0.61759,
+     0.3224
+    ],
+    "g3": [
+     0.07407,
+     0.31823,
+     0.91759,
+     0.34375
+    ],
+    "i1": [
+     0.09815,
+     0.3651,
+     0.88148,
+     0.39219
+    ],
+    "i2": [
+     0.0713,
+     0.39167,
+     0.9037,
+     0.41875
+    ],
+    "i3": [
+     0.25185,
+     0.41771,
+     0.725,
+     0.44479
+    ],
+    "groom": [
+     0.03704,
+     0.48021,
+     0.46852,
+     0.56719
+    ],
+    "groomP": [
+     0.07037,
+     0.56615,
+     0.41481,
+     0.6125
+    ],
+    "amp": [
+     0.42778,
+     0.56146,
+     0.56111,
+     0.61927
+    ],
+    "bride": [
+     0.54352,
+     0.59948,
+     0.93981,
+     0.74531
+    ],
+    "brideP": [
+     0.58333,
+     0.74479,
+     0.9037,
+     0.76979
+    ],
+    "brideP2": [
+     0.63056,
+     0.76302,
+     0.84444,
+     0.78854
+    ],
+    "heart": [
+     0.41481,
+     0.77135,
+     0.58519,
+     0.80833
+    ]
+   }
+  },
+  "s7": {
+   "text": {
+    "inshallah": [
+     0.20988,
+     0.22778,
+     0.78222,
+     0.29417
+    ],
+    "day": [
+     0.15852,
+     0.32583,
+     0.3684,
+     0.41556
+    ],
+    "th": [
+     0.36148,
+     0.32528,
+     0.41383,
+     0.35306
+    ],
+    "year": [
+     0.64988,
+     0.38389,
+     0.77926,
+     0.41583
+    ],
+    "month": [
+     0.2879,
+     0.39278,
+     0.81432,
+     0.4825
+    ],
+    "time": [
+     0.22864,
+     0.5,
+     0.76593,
+     0.53222
+    ],
+    "venue1": [
+     0.16099,
+     0.55583,
+     0.87358,
+     0.5875
+    ],
+    "venue2": [
+     0.33086,
+     0.58778,
+     0.70716,
+     0.61583
+    ]
+   }
+  },
+  "styleGuide": {
+   "aspect": 0.7154308617234469
   }
  },
  "warnings": [
   "3-clean still contains text -> generated text-free plate",
-  "6-portrait missing: split landscape curtain into two drapes (Lanczos + sharpen upscale)",
-  "optional extras not supplied (generated instead): 1-clean, 6-portrait, couple",
-  "source-audio/music.mp3 not found -> using generated placeholder music"
+  "optional extras not supplied (generated instead): 1-clean, 6-portrait, couple"
  ]
 }

@@ -30,7 +30,6 @@ const PREV = { 3: 1, 4: 3, 5: 4, 6: 5, 7: 6, 8: 7 };
 const app = {
   stage: document.getElementById('stage'),
   scenes: {},
-  current: null,
   busy: true,
   debug: params.get('debug') === '1',
   timings: [],
@@ -38,6 +37,32 @@ const app = {
 };
 window.__app = app; // handy for QA scripts
 app.gsap = gsap;
+
+// the designer's credit stays put on every page; it turns light where the art is dark at the bottom
+let current = null;
+const LIGHT_WM = new Set([3, 4]);
+Object.defineProperty(app, 'current', {
+  get: () => current,
+  set: (v) => { current = v; const w = document.getElementById('wm'); if (w && v) w.classList.toggle('light', LIGHT_WM.has(v.id)); },
+});
+
+// style guide sheet
+const sheet = document.getElementById('styleGuide');
+app.openStyleGuide = () => {
+  const img = sheet.querySelector('img');
+  if (!img.getAttribute('src')) img.src = url('style-guide');
+  app.modal = true;
+  sheet.classList.add('open');
+  audio.play('clink', { volume: 0.5 });
+  gsap.fromTo(sheet, { opacity: 0 }, { opacity: 1, duration: 0.35 });
+  gsap.fromTo(img, { scale: 0.92, y: 12 }, { scale: 1, y: 0, duration: 0.5, ease: 'back.out(1.6)' });
+  sheet.querySelector('.close').focus({ preventScroll: true });
+};
+app.closeStyleGuide = () => {
+  gsap.to(sheet, { opacity: 0, duration: 0.25, onComplete: () => { sheet.classList.remove('open'); app.modal = false; } });
+};
+sheet.addEventListener('click', (e) => { e.stopPropagation(); if (e.target === sheet || e.target.closest('.close')) app.closeStyleGuide(); });
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && app.modal) app.closeStyleGuide(); });
 
 // ── loading
 const ORDER = [1, 3, 4, 5, 6, 7, 8];
@@ -148,12 +173,14 @@ app.replay = async () => {
 // ── input routing
 function wire() {
   gestures.on('tap', (e) => {
+    if (app.modal) return;
     if (fx.completeAll()) return;               // a tap during a reveal completes it
     const s = app.current;
     if (!s || (app.busy && !s.tapWhileBusy)) return;
     s.onTap && s.onTap(e);
   });
   gestures.on('activate', () => {
+    if (app.modal) return;
     if (fx.completeAll()) return;
     const s = app.current;
     if (!s || app.busy) return;
@@ -161,6 +188,7 @@ function wire() {
     else if (s.isNext && s.isNext(s.advanceDir || 'up')) app.next();
   });
   gestures.on('swipe', (e) => {
+    if (app.modal) return;
     const s = app.current;
     if (!s || app.busy) return;
     if (s.onSwipe && s.onSwipe(e.dir)) return;
@@ -172,9 +200,9 @@ function wire() {
   gestures.setDragHandler({
     start(e) {
       const s = app.current;
-      if (!s) return false;
+      if (!s || app.modal) return false;
       if (s.id === 3 && s.ready && !app.busy) drag = T.panDrag(app);
-      else if (s.id === 6 && s.drag && !app.busy) drag = s.drag;
+      else if ((s.id === 6 || s.id === 7) && s.drag && !app.busy) drag = s.drag;
       else return false;
       if (fx.completeAll()) { drag = null; return false; }
       if (!drag.start(e)) { drag = null; return false; }
@@ -184,8 +212,16 @@ function wire() {
     end(dx, dy, vx, vy, e, c) {
       const d = drag; drag = null;
       if (!d) return;
-      // a tap on scene 6's tassel arrives here as a tiny drag: treat it as the full pull
-      if (app.current && app.current.id === 6 && Math.hypot(dx, dy) < 10) { d.cancel && d.cancel(); app.current.activate(); return; }
+      const s = app.current;
+      // a tap on scene 6 arrives here as a tiny drag: treat it as the full pull
+      if (s && s.id === 6 && Math.hypot(dx, dy) < 10) { d.cancel && d.cancel(); s.activate(); return; }
+      // a tap on scene 3 (e.g. on the bride) arrives as a tiny pan drag: pass it on as a tap
+      if (s && s.id === 3 && Math.hypot(dx, dy) < 10 && !c) {
+        d.end(0, 0, 0, 0, e, true);
+        const f = document.getElementById('frame').getBoundingClientRect();
+        s.onTap && s.onTap({ x: e.clientX - f.left, y: e.clientY - f.top, target: e.target });
+        return;
+      }
       d.end(dx, dy, vx, vy, e, c);
     },
   });

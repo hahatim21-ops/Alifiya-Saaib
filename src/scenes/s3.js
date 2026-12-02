@@ -5,7 +5,7 @@ import { L, onLayout } from '../core/layout.js';
 import { twinkles } from '../core/ambient.js';
 import * as audio from '../core/audio.js';
 import * as fx from '../core/textfx.js';
-import { scaffold, lazyImg, el, hint, onion, anchor, setScript, fitText } from './common.js';
+import { scaffold, lazyImg, el, hint, onion, letter, fitGroup } from './common.js';
 
 // Scene 2 (closed lift, sage wall) and scene 3 (doors open, the couple) share one camera "world":
 // image 3 is the world; image 2 is laid over it with the transform that maps its lift opening onto
@@ -20,6 +20,19 @@ export function createS3(app) {
   const s = scaffold(3, app.stage);
   const { root, cam, board } = s;
   lazyImg(board, 's3');
+
+  // the bride, cut out for her twirl: a patch with her painted out (seen only in the slivers her
+  // sway uncovers), the bride herself pivoting on her raised hand, and her skirt flaring outward
+  const rect = (r) => ({ left: r[0] * 100 + '%', top: r[1] * 100 + '%', width: (r[2] - r[0]) * 100 + '%', height: (r[3] - r[1]) * 100 + '%' });
+  const patch = el('div', 'abs', board, { style: { ...rect(m.patchRect), opacity: 0 } });
+  const patchImg = lazyImg(patch, 's3-patch', 'abs'); Object.assign(patchImg.style, { inset: 0, width: '100%', height: '100%' });
+  const BR = m.brideRect;
+  const pivot = [(m.pivot[0] - BR[0]) / (BR[2] - BR[0]) * 100, (m.pivot[1] - BR[1]) / (BR[3] - BR[1]) * 100];
+  const waist = [(m.waist[0] - BR[0]) / (BR[2] - BR[0]) * 100, (m.waist[1] - BR[1]) / (BR[3] - BR[1]) * 100];
+  const bride = el('div', 'abs', board, { style: { ...rect(BR), transformOrigin: `${pivot[0]}% ${pivot[1]}%`, willChange: 'transform' } });
+  const brideImg = lazyImg(bride, 's3-bride', 'abs'); Object.assign(brideImg.style, { inset: 0, width: '100%', height: '100%' });
+  const skirt = el('div', 'abs', bride, { style: { inset: 0, transformOrigin: `${waist[0]}% ${waist[1]}%`, willChange: 'transform' } });
+  const skirtImg = lazyImg(skirt, 's3-skirt', 'abs'); Object.assign(skirtImg.style, { inset: 0, width: '100%', height: '100%' });
 
   // light from inside the car (under the doors)
   const carlight = el('div', 'abs', board, { style: {
@@ -55,28 +68,11 @@ export function createS3(app) {
 
   twinkles(board, [[0.5, 0.222, 26], [0.36, 0.06, 16], [0.62, 0.035, 14], [0.9, 0.14, 14], [0.08, 0.15, 14], [0.95, 0.27, 12], [0.53, 0.42, 14], [0.79, 0.62, 12]]);
 
-  // title (moves with the camera so it keeps its place above the lift)
-  const title = el('div', 'abs', board, { style: { left: 0, right: 0, top: 0, bottom: 0, pointerEvents: 'none' } });
-  const caps = anchor(title, m.title.caps[0], m.title.caps[1], 'caps', {
-    fontSize: 'calc(var(--u) * 37.5)', fontWeight: 600, letterSpacing: '.1em', color: 'var(--cream)', textShadow: '0 0 calc(var(--u)*8) rgba(90,70,40,.35)',
-  });
-  caps.textContent = config.text.s3.caps;
-  const names = anchor(title, m.title.script[0], m.title.script[1], 'script', {
-    fontSize: 'calc(var(--u) * 112)', color: 'var(--title)', textShadow: '0 calc(var(--u)*2) calc(var(--u)*6) rgba(255,240,215,.25)',
-  });
-  setScript(names, config.text.s3.names);
-  const sizeTitle = () => {
-    const max = L.fw - 28;
-    fitText(caps, 395 * L.u, max);
-    fitText(names, 630 * L.u, max);
-  };
-
-
-  const wm = el('div', 'abs', s.overlay, { text: config.text.watermark, style: {
-    right: 'calc(var(--sar) + 6px)', top: `calc(var(--by) + var(--bh) * ${0.565})`, transform: 'translateY(-50%) rotate(180deg)',
-    writingMode: 'vertical-rl', font: '600 max(9px, calc(var(--u) * 25)) / 1 var(--serif)', letterSpacing: '.12em', color: 'var(--cream)', opacity: 0,
-    textShadow: '0 0 4px rgba(80,60,30,.3)',
-  } });
+  // title: the artwork's own lettering, so the fonts are exactly the designer's
+  const title = el('div', 'abs', board, { style: { inset: 0, pointerEvents: 'none' } });
+  const caps = letter(title, 's3', 'caps', 'caps');
+  const names = letter(title, 's3', 'names', 'script');
+  const sizeTitle = () => fitGroup(title, [caps, names]);
 
   if (app.debug) onion(board, 'o3');
   const tip = hint(config.text.s3.hint, 'left');
@@ -145,6 +141,23 @@ export function createS3(app) {
   function twirl(times = 2) {
     const tl = gsap.timeline({ onUpdate: drawOrbit, onComplete: () => { orbitState.a = 0; drawOrbit(); } });
     const d = config.timings.twirl;
+    if (!fx.reduced()) {
+      tl.set(patch, { opacity: 1 }, 0);
+      for (let i = 0; i < times; i++) {
+        const t0 = i * d;
+        // she turns under his raised hand: lean one way, swing through, settle
+        tl.to(bride, { keyframes: [
+          { rotation: -2.2, duration: d * 0.25, ease: 'sine.out' },
+          { rotation: 2.4, duration: d * 0.4, ease: 'sine.inOut' },
+          { rotation: 0, duration: d * 0.35, ease: 'sine.inOut' }] }, t0);
+        // the lehenga flares outward from the waist as she spins (never smaller than painted)
+        tl.to(skirt, { keyframes: [
+          { scaleX: 1.075, skewX: -2.5, scaleY: 0.992, duration: d * 0.3, ease: 'sine.out' },
+          { scaleX: 1.1, skewX: 2.5, scaleY: 0.99, duration: d * 0.35, ease: 'sine.inOut' },
+          { scaleX: 1, skewX: 0, scaleY: 1, duration: d * 0.35, ease: 'sine.inOut' }] }, t0);
+      }
+      tl.set(patch, { opacity: 0 }, d * times + 0.05);
+    }
     tl.set(orbitState, { th: -Math.PI * 0.6, a: 0 });
     tl.to(orbitState, { a: 1, duration: 0.5 }, 0);
     tl.to(orbitState, { th: -Math.PI * 0.6 + Math.PI * 2 * times, duration: d * times, ease: 'sine.inOut' }, 0);
@@ -153,20 +166,22 @@ export function createS3(app) {
     return tl;
   }
 
-  let state = 'idle';
+  let state = 'idle', twirling = false;
   const scene = {
     id: 3, root, rig: s.rig, cam, board, backdrop: 's3', tip,
     COUPLE,
     reset() { // closed doors, image-2 framing ("scene 2")
       state = 'idle';
-      gsap.killTweensOf([cam, s2, leafL, leafR, carlight, crest, caps, names, wm, ...spots]);
+      gsap.killTweensOf([cam, s2, leafL, leafR, carlight, crest, caps, names, bride, skirt, patch, ...spots]);
       fx.killAll();
       origin(); placeS2();
       gsap.set(s.rig, { x: 0, y: 0, opacity: 1 });
       gsap.set(cam, camC0());
       gsap.set(s2, { opacity: 1 });
       gsap.set([leafL, leafR], { xPercent: 0 });
-      gsap.set([carlight, crest, ...spots, caps, names, wm], { opacity: 0 });
+      gsap.set([carlight, crest, ...spots, caps, names, patch], { opacity: 0 });
+      gsap.set([bride, skirt], { rotation: 0, scaleX: 1, scaleY: 1, skewX: 0 });
+      fx.hideAll([caps, names]);
       orbitState.a = 0; drawOrbit();
       tip.set(0);
     },
@@ -176,8 +191,7 @@ export function createS3(app) {
       gsap.set(s2, { opacity: 0 });
       gsap.set(leafL, { xPercent: -101 }); gsap.set(leafR, { xPercent: 101 });
       gsap.set([carlight], { opacity: 0.6 }); gsap.set(spots, { opacity: 0.9 });
-      gsap.set([caps, names, wm], { opacity: 1 });
-      names.querySelector('.wipe')?.classList.add('done');
+      fx.showAll([caps, names]);
       state = 'ready';
       tip.set(1);
     },
@@ -202,15 +216,20 @@ export function createS3(app) {
       tl.add(twirl(2), d0 + t.doorsSlide + 0.1);
       tl.add(() => {
         const r = fx.sequence((q) => {
-          q.add(fx.caps(caps), 0);
-          q.add(fx.script(names, { dur: 1.6 }), 0.55);
-          q.to(wm, { opacity: 0.9, duration: 1 }, 1.2);
+          q.add(fx.capsImg(caps), 0);
+          q.add(fx.scriptImg(names, { dur: 1.7 }), 0.55);
         });
         r.eventCallback('onComplete', () => { state = 'ready'; app.busy = false; tip.show(0.2); });
       }, d0 + t.doorsSlide * 0.55);
       return tl;
     },
     camPush,
+    onTap(e) {
+      if (state !== 'ready' || twirling) return;
+      const r = bride.getBoundingClientRect(), f = document.getElementById('frame').getBoundingClientRect();
+      const x = e.x + f.left, y = e.y + f.top;
+      if (x > r.left && x < r.right && y > r.top && y < r.bottom) { twirling = true; twirl(1).eventCallback('onComplete', () => { twirling = false; orbitState.a = 0; drawOrbit(); }); }
+    },
     showBack() { scene.settle(); },
     leave() { tip.set(0); orbitState.a = 0; drawOrbit(); },
     isNext: (d) => state === 'ready' && (d === 'left' || d === 'up'),
@@ -218,7 +237,6 @@ export function createS3(app) {
     get ready() { return state === 'ready'; },
     setReady() { state = 'ready'; },
   };
-  gsap.set([caps, names, wm], { opacity: 0 });
   sizeTitle();
   scene.sizeTitle = sizeTitle;
   return scene;

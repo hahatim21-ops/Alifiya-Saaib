@@ -117,8 +117,15 @@ sfx.shimmer = (() => {
   return fade(norm(x, 0.32), 0.01, 0.15);
 })();
 
+sfx.scratch = (() => { // soft scratch-card rub
+  const n = Float32Array.from({ length: Math.ceil(0.22 * SR) }, noise);
+  const y = bandpass(n, (t) => 2600 + 1800 * Math.sin(t * 40), 1.1);
+  for (let i = 0; i < y.length; i++) { const t = i / SR; y[i] *= Math.sin(Math.PI * t / 0.22) * (0.6 + 0.4 * Math.sin(t * 160)); }
+  return fade(norm(y, 0.22), 0.005, 0.04);
+})();
+
 // assemble sprite (mono) with 0.25s gaps
-const order = ['click', 'tick', 'hum', 'ding', 'doorOpen', 'doorClose', 'latch', 'swoosh', 'clink', 'whoosh', 'shimmer'];
+const order = ['click', 'tick', 'hum', 'ding', 'doorOpen', 'doorClose', 'latch', 'swoosh', 'clink', 'whoosh', 'shimmer', 'scratch'];
 const gap = Math.floor(0.25 * SR);
 let total = gap; for (const k of order) total += sfx[k].length + gap;
 const sprite = new Float32Array(total); const map = {}; let pos = gap;
@@ -144,7 +151,7 @@ const userMusic = path.join(path.dirname(ROOT), 'source-audio', 'music.mp3');
 let musicSource = 'generated';
 if (fs.existsSync(userMusic)) {
   fs.copyFileSync(userMusic, path.join(OUT, 'music.mp3'));
-  ff(['-i', userMusic, '-c:a', 'libopus', '-b:a', '80k', path.join(OUT, 'music.webm')]);
+  ff(['-i', userMusic, '-c:a', 'libopus', '-b:a', '64k', path.join(OUT, 'music.webm')]);
   musicSource = 'source-audio/music.mp3';
 } else {
   // gentle romantic loop: piano arpeggios + warm pad + soft bass, D major, 64 bpm
