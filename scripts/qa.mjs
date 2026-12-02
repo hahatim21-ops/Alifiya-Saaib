@@ -91,42 +91,45 @@ for (const [w, h] of sizes) {
     await wait(3500); await shot('s5-revealing');
     await wait(4500); await shot('s5-ready');
 
-    // ── 5 → 6 one seamless scroll down to the curtain
+    // ── the scrolling page: invitation → curtain band → date page
+    const colState = () => page.evaluate(() => { const c = window.__app.column; return { cur: c.cur, max: c.max, band: c.pages.band, bh: c.pages.bh }; });
     await page.mouse.move(F.x + F.w / 2, F.y + F.h / 2);
-    await page.mouse.wheel(0, 120);
-    await startSlow(0.3);
-    await at(0.12, 'scroll-start', 0.3); await at(0.3, 'scroll-mid', 0.3); await at(0.7, 'scroll-late', 0.3);
-    await slow(1);
-    await until(() => window.__app.current.id === 6);
-    await wait(1800); await shot('s6-ready');
-
-    // ── 6 → 7 pull the pearls
+    for (let i = 0; i < 3; i++) { await page.mouse.wheel(0, 240); await wait(650); await shot('scroll-' + i); }
+    let cs = await colState();
+    await page.evaluate(() => { const c = window.__app.column; c.scrollTo(c.pages.band + c.pages.bh / 2 - innerHeight / 2); });
+    await wait(1800); await shot('band-ready');
+    // pull the pearl strings
     const tas = await page.evaluate(() => { const r = document.getElementById('frame').getBoundingClientRect(); const t = window.__app.scenes[6].tasselPos(); return [r.left + t.x, r.top + t.y]; });
-    await drag(tas[0], tas[1], tas[0], tas[1] + F.h * 0.4, 14, 'pull-mid-drag');
-    await startSlow(0.3);
-    await at(0.4, 'curtain-opening', 0.3); await at(0.9, 'curtain-opening-mid', 0.3); await at(1.5, 'curtain-open-end', 0.3);
-    await slow(1);
-    await until(() => window.__app.current.id === 7);
-    await wait(2600); await shot('s7-foil');
-    // scratch the gold foil in a few zig-zag strokes
-    const fb = await page.evaluate(() => { const r = document.querySelector('#s7 .foil').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
+    await drag(tas[0], tas[1], tas[0], tas[1] + 130, 12, 'pull-mid-drag');
+    await wait(450); await shot('curtain-opening');
+    await wait(1800); await shot('band-open');
+    // scratch the gold
+    const fb = await page.evaluate(() => { const r = document.querySelector('#s6 .foil').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
     await page.mouse.move(fb.x + fb.w * 0.1, fb.y + fb.h * 0.2); await page.mouse.down();
     for (let row = 0; row < 5; row++) {
       const y = fb.y + fb.h * (0.15 + row * 0.18);
       for (let i = 0; i <= 10; i++) { await page.mouse.move(fb.x + fb.w * (row % 2 ? 0.95 - i * 0.085 : 0.05 + i * 0.085), y); await wait(14); }
-      if (row === 1) await shot('s7-scratching');
+      if (row === 1) await shot('scratching');
     }
     await page.mouse.up();
-    await wait(900); await shot('s7-date-revealed');
-    await until(() => window.__app.scenes[7].tip.el.style.opacity !== '0', null, 12000).catch(() => {});
-    await wait(1200); await shot('s7-ready');
+    await wait(1200); await shot('date-revealed');
+    // on down to the date page
+    await page.mouse.move(F.x + F.w / 2, F.y + F.h * 0.3);
+    for (let i = 0; i < 3; i++) { await page.mouse.wheel(0, 260); await wait(450); }
+    await page.evaluate(() => window.__app.column.scrollTo(1e6));
+    await wait(1400); await shot('date-page');
+    await wait(3200); await shot('s7-ready');
+    cs = await colState();
     // style guide sheet
     const sgb = await page.evaluate(() => { const b = [...document.querySelectorAll('#s7 .pearl-btn')].pop().getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; });
     await page.mouse.click(sgb[0], sgb[1]); await wait(900); await shot('style-guide');
-    await page.mouse.click(F.x + 30, F.y + 30); await wait(600);
+    await page.mouse.click(F.x + 30, F.y + 30); await wait(700);
 
-    // ── 7 → 8 doors close
-    await page.mouse.wheel(0, 120);
+    // ── past the bottom of the page: the lift doors close
+    await page.mouse.move(F.x + F.w / 2, F.y + F.h * 0.3);
+    await wait(900);
+    for (let i = 0; i < 3 && (await page.evaluate(() => window.__app.current.id)) !== 8; i++) { await page.mouse.wheel(0, 260); await wait(60); }
+    await until(() => window.__app.current.id === 8, null, 4000);
     await startSlow(0.3);
     await at(0.6, 'doors-closing', 0.3); await at(1.4, 'doors-closed', 0.3); await at(2.6, 'pull-back-mid', 0.3); await at(3.7, 's8-pulled-back', 0.3);
     await slow(1);

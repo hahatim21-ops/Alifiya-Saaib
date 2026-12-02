@@ -23,6 +23,7 @@ import { createS6 } from './scenes/s6.js';
 import { createS7 } from './scenes/s7.js';
 import { createS8 } from './scenes/s8.js';
 import * as T from './transitions.js';
+import { createColumn } from './column.js';
 
 const params = new URLSearchParams(location.search);
 const PREV = { 3: 1, 4: 3, 5: 4, 6: 5, 7: 6, 8: 7 };
@@ -100,6 +101,21 @@ function hideOthers(keep) {
 /** Jump straight to a scene (boot, ?scene=N, replay). */
 app.jump = async (n, opts = {}) => {
   fx.killAll();
+  if (app.column) app.column.exit();
+  if (n >= 5 && n <= 7) {                       // the scrolling page
+    await Promise.all([5, 6, 7].map((i) => app.ensure(i)));
+    const [s5, s6, s7] = [5, 6, 7].map((i) => app.scenes[i]);
+    hideOthers([s5, s6, s7]);
+    s5.reset(); s6.reset(); s7.reset();
+    if (n > 5) s5.settle();
+    if (n === 7) { s6.settle(); s7.settle(); }
+    app.column.enter(n === 5 ? 'top' : n === 6 ? 'band' : 'bottom');
+    app.current = n === 5 ? s5 : n === 6 ? s6 : s7;
+    app.setBackdrop('s5');
+    app.busy = false;
+    if (n === 5) s5.enter();
+    return;
+  }
   const id = n === 2 ? 3 : n;
   await app.ensure(id);
   if (id === 7 || id === 6) await app.ensure(7);
@@ -123,18 +139,30 @@ app.back = async () => {
   const cur = app.current;
   const pid = cur && PREV[cur.id];
   if (!pid || app.busy) return;
-  if (cur.id === 6) { T.scrollUp(app); return; }
-  if (cur.id === 7) {
+  const col = app.column;
+  if (col.active) {                              // scrolled past the top of the page → back to the door
     app.busy = true;
     fx.killAll();
-    const s6 = app.scenes[6], s7 = app.scenes[7];
-    s7.leave(); s7.reset();                 // the ballroom stays, its text and foil go
-    s6.reset(); s6.root.style.zIndex = 3; s6.root.classList.add('on');
-    s7.root.style.zIndex = 2;
-    gsap.set(s6.root, { opacity: 0 });
-    await gsap.to(s6.root, { opacity: 1, duration: config.timings.backFade, ease: 'sine.inOut' });
-    gsap.set(s6.root, { clearProps: 'opacity' });
-    app.current = s6; app.busy = false; s6.enter();
+    const s4 = app.scenes[4];
+    await app.ensure(4);
+    [app.scenes[5].tip, app.scenes[6].tip, app.scenes[6].scratchTip, app.scenes[7].tip].forEach((h) => h.set(0));
+    s4.root.classList.add('on'); s4.root.style.zIndex = 1; s4.showBack(); app.setBackdrop('s4');
+    await gsap.to(col.wrap, { opacity: 0, duration: config.timings.backFade, ease: 'sine.inOut' });
+    col.exit();
+    app.current = s4; app.busy = false;
+    return;
+  }
+  if (cur.id === 8) {                            // back up from the closed lift doors to the page bottom
+    app.busy = true;
+    fx.killAll();
+    const [s5, s6, s7] = [5, 6, 7].map((i) => app.scenes[i]);
+    s5.settle(); s6.settle(); s7.settle();
+    col.enter('bottom');
+    cur.root.style.zIndex = 6;
+    app.setBackdrop('s7');
+    await gsap.fromTo(cur.root, { opacity: 1 }, { opacity: 0, duration: config.timings.backFade, ease: 'sine.inOut' });
+    cur.root.classList.remove('on'); gsap.set(cur.root, { clearProps: 'opacity' }); cur.leave && cur.leave();
+    app.current = s7; app.busy = false;
     return;
   }
   app.busy = true;
@@ -173,6 +201,7 @@ app.next = async () => {
 app.replay = async () => {
   app.busy = true;
   fx.killAll();
+  if (app.column) app.column.exit();
   const s1 = app.scenes[1];
   gsap.set(s1.root, { opacity: 0, zIndex: 5 });
   s1.reset();
@@ -199,6 +228,11 @@ function wire() {
   gestures.on('activate', () => {
     if (app.modal) return;
     if (fx.completeAll()) return;
+    if (app.column.active) {
+      const s6 = app.scenes[6];
+      if (app.current === s6 && (s6.state === 'closed' || s6.state === 'open')) s6.activate(); else app.column.step('up');
+      return;
+    }
     const s = app.current;
     if (!s || app.busy) return;
     if (s.activate) s.activate();
@@ -206,6 +240,7 @@ function wire() {
   });
   gestures.on('swipe', (e) => {
     if (app.modal) return;
+    if (app.column.active) { app.column.step(e.dir === 'left' ? 'up' : e.dir === 'right' ? 'down' : e.dir); return; }
     const s = app.current;
     if (!s || app.busy) return;
     if (s.onSwipe && s.onSwipe(e.dir)) return;
@@ -218,6 +253,8 @@ function wire() {
     start(e) {
       const s = app.current;
       if (!s || app.modal) return false;
+      // inside the scrolling page, text reveals never block scrolling, pulling or scratching
+      if (app.column.active) { drag = app.column.drag; return drag.start(e) ? true : ((drag = null), false); }
       if (s.id === 3 && s.ready && !app.busy) drag = T.panDrag(app);
       else if (s.id === 5 && !app.busy) drag = T.scrollDrag(app);
       else if ((s.id === 6 || s.id === 7) && s.drag && !app.busy) drag = s.drag;
@@ -231,6 +268,7 @@ function wire() {
       const d = drag; drag = null;
       if (!d) return;
       const s = app.current;
+      if (d === app.column.drag) { d.end(dx, dy, vx, vy, e, c); return; }
       // a tap on scene 6 arrives here as a tiny drag: treat it as the full pull
       if (s && s.id === 6 && Math.hypot(dx, dy) < 10) { d.cancel && d.cancel(); s.activate(); return; }
       // a tap on scene 3 (e.g. on the bride) arrives as a tiny pan drag: pass it on as a tap
@@ -243,6 +281,36 @@ function wire() {
       d.end(dx, dy, vx, vy, e, c);
     },
   });
+}
+
+// ── the scrolling page (invitation → curtain → date)
+function initColumn() {
+  const col = app.column;
+  gestures.setWheelHook((e) => col.wheel(e));
+  col.onEnd = () => { if (!app.busy) { app.current = app.scenes[7]; app.next(); } };   // past the bottom: the lift doors close
+  col.onStart = () => { if (!app.busy) app.back(); };                                  // past the top: back to the door
+  const shown = new Map();
+  const toggle = (h, on) => { if (shown.get(h) === on) return; shown.set(h, on); on ? h.show(0.1) : h.hide(0.25); };
+  col.onScroll((c) => {
+    const [s5, s6, s7] = [5, 6, 7].map((i) => app.scenes[i]);
+    if (!c.active) { shown.clear(); s6.setVisible(false); return; }
+    const p = c.pages, fh = L.fh, mid = c.cur + fh / 2;
+    const here = mid < p.band ? s5 : mid < p.p7 ? s6 : s7;
+    if (app.current !== here && !app.busy && [5, 6, 7].includes(app.current && app.current.id)) app.current = here;
+    s6.setVisible(c.visible(p.band, p.bh));
+    if (p.p7 - c.cur < fh * 0.8) s7.reveal();
+    const bandMid = Math.abs(p.band + p.bh / 2 - mid) < fh * 0.32;
+    const settled = Math.abs(c.target - c.cur) < 30;
+    // the pull hint rides just under the curtain band, never over the date page's lettering
+    s6.tip.el.style.bottom = 'auto';
+    s6.tip.el.style.top = Math.round(p.band - c.cur + p.bh + 12) + 'px';
+    toggle(s6.tip, settled && bandMid && s6.state === 'closed');
+    toggle(s6.scratchTip, false); // the foil itself reads: scratch to reveal the date
+    toggle(s5.tip, settled && c.cur < 40 && s5.ready);
+    toggle(s7.tip, settled && c.cur >= c.max - 4 && !app.busy);
+  });
+  // once the curtain parts, glide so the scratch card sits in the middle of the screen
+  app.scenes[6].onOpened = () => { const p = col.pages; col.scrollTo(p.band + p.bh / 2 - L.fh / 2); };
 }
 
 // ── loader pearls
@@ -296,6 +364,8 @@ async function boot() {
   app.scenes[6] = createS6(app);
   app.scenes[7] = createS7(app);
   app.scenes[8] = createS8(app);
+  app.column = createColumn(app);
+  initColumn();
   wire();
   if (app.debug) { document.body.classList.add('debug-onion'); renderDebug(); }
 

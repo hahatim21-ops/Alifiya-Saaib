@@ -220,13 +220,18 @@ export async function portal(app) {
   };
   s5.reset();
   await gsap.to(st, { t: 1, duration: config.timings.portalZoom, ease: 'power2.inOut', onUpdate: apply });
-  // image 5 now fills the frame exactly as scene 5 does: swap with no flash
-  s5.root.style.zIndex = 4;
-  s5.root.classList.add('on');
-  app.current = s5;
+  // image 5 now fills the frame exactly as the invitation page does when scaled to cover; swap to the
+  // scrolling page with that same framing (no flash), then ease out to the fitted width.
+  const k = L.bw / L.fw;
+  app.scenes[6].reset(); app.scenes[7].reset();
+  app.column.enter('top');
+  gsap.set(s5.root, { scale: k, y: L.by, transformOrigin: '50% 0%' });
   app.setBackdrop('s5');
   s4.root.classList.remove('on');
   s4.reset();
+  if (k > 1.001 || L.by < -0.5) await gsap.to(s5.root, { scale: 1, y: 0, duration: reduced() ? 0.3 : 1.1, ease: 'power2.inOut' });
+  gsap.set(s5.root, { clearProps: 'transform' });
+  app.current = s5;
   app.busy = false;
   s5.enter();
 }
@@ -334,11 +339,11 @@ export async function curtainOpen(app) { app.busy = false; app.scenes[6].activat
 // ───────────────────────────────────────────────────────────── 7 → 8: lift doors close
 export async function doorsClose(app) {
   const s7 = app.scenes[7], s8 = app.scenes[8];
-  s7.tip.hide(0.2);
+  [s7.tip, app.scenes[5].tip, app.scenes[6].tip, app.scenes[6].scratchTip].forEach((h) => h.hide(0.2));
   s8.reset();
   s8.root.style.zIndex = 5;
   s8.root.classList.add('on');
   app.current = s8;
   const tl = s8.close();
-  tl.call(() => { s7.root.classList.remove('on'); s7.leave(); app.setBackdrop('s8'); }, null, config.timings.doorsClose + 0.1);
+  tl.call(() => { app.column.exit(); app.setBackdrop('s8'); }, null, config.timings.doorsClose + 0.1);
 }

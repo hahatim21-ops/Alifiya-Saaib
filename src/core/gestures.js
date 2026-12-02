@@ -12,6 +12,10 @@ const emit = (type, e) => { handlers.any.forEach((f) => f(type, e)); handlers[ty
 /** handler: { start(e) -> boolean (claim), move(dx, dy, e), end(dx, dy, vx, vy, e) } */
 export function setDragHandler(h) { dragHandler = h; }
 
+/** Raw wheel access (smooth scrolling); return true to consume the event. */
+let wheelHook = null;
+export function setWheelHook(fn) { wheelHook = fn; }
+
 function frameXY(e) {
   const r = document.getElementById('frame').getBoundingClientRect();
   return { x: e.clientX - r.left, y: e.clientY - r.top, w: r.width, h: r.height };
@@ -62,6 +66,7 @@ export function initGestures() {
   // wheel / trackpad: one step per gesture, then lock until the inertia dies down
   root.addEventListener('wheel', (e) => {
     e.preventDefault();
+    if (wheelHook && wheelHook(e)) return;
     const now = performance.now();
     clearTimeout(wheelTimer);
     wheelTimer = setTimeout(() => { wheelAcc = { x: 0, y: 0 }; wheelIdle = 0; }, 260);
