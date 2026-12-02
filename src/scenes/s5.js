@@ -25,7 +25,7 @@ export function createS5(app) {
   const bride = T('bride', 'script'), brideP = [T('brideP'), T('brideP2')];
   const heart = T('heart', 'script');
   const all = [...blessing, ...grand, ...invite, groom, groomP, amp, bride, ...brideP, heart].filter(Boolean);
-  const layout = () => { if (app.column && app.column.active) group.style.transform = 'none'; else fitGroup(group, all); };
+  const layout = () => fitGroup(group, all);
   onLayout(layout);
 
   const tip = hint(config.text.s5.hint, 'down');

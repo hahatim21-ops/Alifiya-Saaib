@@ -109,7 +109,7 @@ app.jump = async (n, opts = {}) => {
     s5.reset(); s6.reset(); s7.reset();
     if (n > 5) s5.settle();
     if (n === 7) { s6.settle(); s7.settle(); }
-    app.column.enter(n === 5 ? 'top' : n === 6 ? 'band' : 'bottom');
+    app.column.enter(n === 5 ? 'top' : 'bottom');
     app.current = n === 5 ? s5 : n === 6 ? s6 : s7;
     app.setBackdrop('s5');
     app.busy = false;
@@ -145,7 +145,7 @@ app.back = async () => {
     fx.killAll();
     const s4 = app.scenes[4];
     await app.ensure(4);
-    [app.scenes[5].tip, app.scenes[6].tip, app.scenes[7].tip].forEach((h) => h.set(0));
+    [app.scenes[5].tip, app.scenes[6].tip, app.scenes[7].tip, app.scenes[7].scratchTip].forEach((h) => h.set(0));
     s4.root.classList.add('on'); s4.root.style.zIndex = 1; s4.showBack(); app.setBackdrop('s4');
     await gsap.to(col.wrap, { opacity: 0, duration: config.timings.backFade, ease: 'sine.inOut' });
     col.exit();
@@ -229,8 +229,10 @@ function wire() {
     if (app.modal) return;
     if (fx.completeAll()) return;
     if (app.column.active) {
-      const s6 = app.scenes[6];
-      if (app.current === s6 && (s6.state === 'closed' || s6.state === 'open')) s6.activate(); else app.column.step('up');
+      const s6 = app.scenes[6], s7 = app.scenes[7], c = app.column;
+      if (c.target >= c.max && s6.state === 'closed') s6.activate();
+      else if (c.target >= c.max && s7.state === 'scratch') s7.activate();
+      else c.step('up');
       return;
     }
     const s = app.current;
@@ -286,30 +288,27 @@ function wire() {
 // ── the scrolling page (invitation → curtain → date)
 function initColumn() {
   const col = app.column;
+  const [s5, s6, s7] = [5, 6, 7].map((i) => app.scenes[i]);
   gestures.setWheelHook((e) => col.wheel(e));
-  col.onEnd = () => { if (!app.busy) { app.current = app.scenes[7]; app.next(); } };   // past the bottom: the lift doors close
+  col.canEnd = () => s6.state !== 'closed' && s6.state !== 'opening';                  // the lift doors only after the curtain
+  col.onEnd = () => { if (!app.busy) { app.current = s7; app.next(); } };              // past the bottom: the lift doors close
   col.onStart = () => { if (!app.busy) app.back(); };                                  // past the top: back to the door
   const shown = new Map();
-  const toggle = (h, on) => { if (shown.get(h) === on) return; shown.set(h, on); on ? h.show(0.1) : h.hide(0.25); };
+  const toggle = (h, on) => { if (shown.get(h) === on) return; shown.set(h, on); on ? h.show(0.15) : h.hide(0.25); };
   col.onScroll((c) => {
-    const [s5, s6, s7] = [5, 6, 7].map((i) => app.scenes[i]);
     if (!c.active) { shown.clear(); s6.setVisible(false); return; }
-    const p = c.pages, fh = L.fh, mid = c.cur + fh / 2;
-    const here = mid < p.band ? s5 : mid < p.p7 ? s6 : s7;
+    const onDate = c.cur > c.max / 2;
+    const here = onDate ? (s6.state === 'closed' || s6.state === 'opening' ? s6 : s7) : s5;
     if (app.current !== here && !app.busy && [5, 6, 7].includes(app.current && app.current.id)) app.current = here;
-    s6.setVisible(c.visible(p.band, p.bh));
-    if (p.p7 - c.cur < fh * 0.8) s7.reveal();
-    const bandMid = Math.abs(p.band + p.bh / 2 - mid) < fh * 0.32;
-    const settled = Math.abs(c.target - c.cur) < 30;
-    // the pull hint rides just under the curtain band, never over the date page's lettering
-    s6.tip.el.style.bottom = 'auto';
-    s6.tip.el.style.top = Math.round(p.band - c.cur + p.bh + 12) + 'px';
-    toggle(s6.tip, settled && bandMid && s6.state === 'closed');
-    toggle(s5.tip, settled && c.cur < 40 && s5.ready);
-    toggle(s7.tip, settled && c.cur >= c.max - 4 && !app.busy);
+    s6.setVisible(c.cur > 2);
+    const settled = Math.abs(c.target - c.cur) < 6;
+    toggle(s5.tip, settled && !onDate && s5.ready);
+    toggle(s6.tip, settled && onDate && s6.state === 'closed');
+    toggle(s7.scratchTip, settled && onDate && s7.state === 'scratch' && s6.state === 'open');
+    toggle(s7.tip, settled && onDate && s7.state === 'ready' && !app.busy);
   });
-  // the curtain parts → the page glides straight on down to the date page
-  app.scenes[6].onOpened = () => col.collapseBand();
+  // the curtain opens royally → the date page underneath begins (Inshallah on + the gold foil)
+  s6.onOpening = () => s7.begin();
 }
 
 // ── loader pearls

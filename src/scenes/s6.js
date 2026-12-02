@@ -6,52 +6,57 @@ import * as audio from '../core/audio.js';
 import { reduced } from '../core/textfx.js';
 import { lazyImg, el, hint } from './common.js';
 
-// The curtain band: one "page" of the scrolling column, exactly the shape of the curtain artwork
-// (shown whole, fitted to the width — like the reference). Pull the pearl strings to part the curtain;
-// the page then glides straight on down to the date page.
+// The curtain: a full-screen 9:16 page drawn over the date page. The curtain artwork covers the screen,
+// centred on its seam. Two pearl strings (pearls, gold spacers, pearl flowers, pearl drops) hang down
+// the middle. Pull them (or tap) and the curtain opens royally: a golden light splits the seam, the
+// drapes sweep up and aside while a burst of gold sparkles fills the stage, and the date page appears.
+const ASPECT = (M.s6 && M.s6.aspect) || 1671 / 941;
 
 export function createS6(app) {
-  const root = el('section', 'scene band', app.stage, { id: 's6', 'aria-label': 'Curtain' });
+  const root = el('section', 'scene curtain', app.stage, { id: 's6', 'aria-label': 'Curtain' });
   root.style.overflow = 'hidden';
 
-  // behind the curtain: the invitation's floor carries on, so the folding slot is invisible
-  const stage = el('div', 'abs', root, { style: { inset: 0, overflow: 'hidden', background: '#efe2d3' } });
-  const bg = lazyImg(stage, 's5', 'abs');   // the invitation's marble floor, continuing from the page above
-  Object.assign(bg.style, { left: 0, width: '100%', height: 'auto' });
+  // golden light behind the seam (revealed as the drapes part)
+  const light = el('div', 'abs', root, { style: { inset: 0, opacity: 0, pointerEvents: 'none',
+    background: 'radial-gradient(45% 60% at 50% 45%, rgba(255,240,205,.95), rgba(255,214,150,.55) 45%, rgba(255,200,130,0) 75%)', mixBlendMode: 'screen' } });
 
-  // the curtain: the whole image, split at its centre seam into two drapes
   const halves = [0, 1].map((i) => {
-    const h = el('div', 'abs', root, { style: { top: 0, height: '100%', width: '50%', left: i ? '50%' : '0', overflow: 'hidden', transformOrigin: i ? '100% 50%' : '0% 50%' } });
+    const h = el('div', 'abs', root, { style: { top: '-3%', height: '106%', width: '50%', left: i ? '50%' : '0', overflow: 'hidden', transformOrigin: i ? '100% 0%' : '0% 0%', willChange: 'transform' } });
     const img = lazyImg(h, 's6', 'abs');
-    Object.assign(img.style, { top: 0, height: '100%', width: '200%', left: i ? '-100%' : '0' });
+    Object.assign(img.style, { top: 0, height: '100%' });
+    h.img = img;
+    // soft shading that deepens as the fabric gathers
+    h.fold = el('div', 'abs', h, { style: { inset: 0, opacity: 0, pointerEvents: 'none', mixBlendMode: 'multiply',
+      background: 'repeating-linear-gradient(90deg, rgba(120,70,60,0) 0, rgba(120,70,60,.3) 12px, rgba(255,255,255,0) 26px, rgba(120,70,60,.2) 40px, rgba(120,70,60,0) 52px)' } });
     return h;
   });
-  const seamShade = el('div', 'abs', root, { style: { left: 'calc(50% - 16px)', width: '32px', top: 0, height: '100%', pointerEvents: 'none', background: 'linear-gradient(90deg, rgba(90,50,40,0), rgba(90,50,40,.16) 50%, rgba(90,50,40,0))' } });
+  const seam = el('div', 'abs', root, { style: { left: 'calc(50% - 3px)', width: '6px', top: 0, height: '100%', opacity: 0, pointerEvents: 'none',
+    background: 'linear-gradient(180deg, rgba(255,246,220,0), rgba(255,240,205,1) 30%, rgba(255,240,205,1) 70%, rgba(255,246,220,0))', boxShadow: '0 0 24px 10px rgba(255,220,160,.8)' } });
+  const fxCanvas = el('canvas', 'abs', root, { style: { inset: 0, width: '100%', height: '100%', pointerEvents: 'none' } });
+  const fx = fxCanvas.getContext('2d');
   const cv = el('canvas', 'abs', root, { style: { inset: 0, width: '100%', height: '100%', pointerEvents: 'none' } });
   const ctx = cv.getContext('2d');
-
   const tip = hint(config.text.s6.hint, 'down');
   tip.el.classList.add('dark');
 
   let W = 0, H = 0, k = 1, state = 'closed';
-
-  // ── layout (called by the column with the band's size)
-  function layoutBand(w, h) {
-    W = w; H = h;
-    Object.assign(bg.style, { top: -(w * 16 / 9) + h + 'px' });
+  function layout() {
+    W = L.fw; H = L.fh;
+    const ih = H * 1.06, iw = ih * ASPECT;   // cover: full height, centred on the seam
+    halves.forEach((h, i) => Object.assign(h.img.style, { width: iw + 'px', left: (i ? -iw / 2 : W / 2 - iw / 2) + 'px' }));
     k = Math.min(2, L.dpr);
-    cv.width = Math.round(w * k); cv.height = Math.round(h * k);
-    initRopes();
+    [cv, fxCanvas].forEach((c) => { c.width = Math.round(W * k); c.height = Math.round(H * k); });
+    if (state === 'closed') initRopes();
   }
 
-  // ── pearl strings (verlet ropes) hanging from the top of the curtain
-  const N = 22;
-  let ropes = [], seg = 10, grab = null, alpha = 1, raf = 0, running = false, last = 0;
+  // ── pearl strings
+  const N = 26;
+  let ropes = [], seg = 10, grab = null, alpha = 1, raf = 0, running = false, last = 0, pinY = -6;
   function initRopes() {
     if (!W) return;
-    seg = (H * 0.8) / (N - 1);
-    const gap = Math.max(14, W * 0.058);
-    ropes = [-1, 1].map((side) => { const ax = W / 2 + side * gap; return { ax, pts: Array.from({ length: N }, (_, i) => ({ x: ax, y: 2 + i * seg, px: ax, py: 2 + i * seg })) }; });
+    seg = (H * 0.66) / (N - 1);
+    const gap = Math.max(20, W * 0.072);
+    ropes = [-1, 1].map((side) => { const ax = W / 2 + side * gap; return { ax, pts: Array.from({ length: N }, (_, i) => ({ x: ax, y: pinY + i * seg, px: ax, py: pinY + i * seg })) }; });
   }
   const ends = () => ropes.map((r) => r.pts[N - 1]);
   function step(dt) {
@@ -63,9 +68,9 @@ export function createS6(app) {
         p.px = p.x; p.py = p.y; p.x += vx; p.y += vy + 1700 * dt * dt;
       }
       if (grab) { const e = pts[N - 1]; e.px = e.x; e.py = e.y; e.x = r.ax + grab.dx; e.y = grab.y; }
-      const stretch = grab ? 1 + Math.min(0.5, Math.max(0, (grab.y - 2) / (seg * (N - 1)) - 1) * 0.8) : 1;
+      const stretch = grab ? 1 + Math.min(0.25, Math.max(0, (grab.y - pinY) / (seg * (N - 1)) - 1) * 0.7) : 1;
       for (let it = 0; it < 16; it++) {
-        pts[0].x = r.ax; pts[0].y = 2;
+        pts[0].x = r.ax; pts[0].y = pinY;
         for (let i = 0; i < N - 1; i++) {
           const a = pts[i], b = pts[i + 1]; const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
           const diff = (d - seg * stretch) / d; const wa = i === 0 ? 0 : 0.5, wb = (i + 1 === N - 1 && grab) ? 0 : 0.5; const sum = wa + wb || 1;
@@ -91,14 +96,14 @@ export function createS6(app) {
     pearl(x, y, r * 0.72, a); bead(x, y, r * 0.3, 0, a);
   }
   const PATTERN = [0.75, 'g', 1.15, 'g', 0.75, 'g', 0.75, 'g', 'F', 'g', 0.75, 'g', 1.3, 'g', 0.75, 'g', 0.95, 'g', 'F', 'g'];
-  function render() {
+  function renderRopes() {
     ctx.setTransform(k, 0, 0, k, 0, 0); ctx.clearRect(0, 0, W, H);
     if (alpha <= 0 || !ropes.length) return;
-    const r0 = Math.max(4, Math.min(H * 0.036, 10));
+    const r0 = Math.max(6, Math.min(W * 0.025, 13));
     const sizeOf = (it) => (it === 'g' ? r0 * 0.34 : it === 'F' ? r0 * 1.75 : r0 * it);
     for (const rp of ropes) {
       const pts = rp.pts;
-      ctx.strokeStyle = `rgba(214,182,128,${0.7 * alpha})`; ctx.lineWidth = 1.1;
+      ctx.strokeStyle = `rgba(214,182,128,${0.7 * alpha})`; ctx.lineWidth = 1.2;
       ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); for (const p of pts) ctx.lineTo(p.x, p.y); ctx.stroke();
       const cum = [0]; for (let i = 1; i < N; i++) cum[i] = cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
       const total = cum[N - 1] - r0 * 1.2;
@@ -112,93 +117,119 @@ export function createS6(app) {
         pos += sizeOf(it) + sizeOf(PATTERN[(idx + 1) % PATTERN.length]);
       }
       const e = pts[N - 1], p = pts[N - 2]; const ang = Math.atan2(e.y - p.y, e.x - p.x), ux = Math.cos(ang), uy = Math.sin(ang);
-      flower(e.x, e.y, r0, alpha); bead(e.x + ux * r0 * 2.3, e.y + uy * r0 * 2.3, r0 * 0.45, ang + Math.PI / 2, alpha); pearl(e.x + ux * r0 * 3.9, e.y + uy * r0 * 3.9, r0 * 1.5, alpha);
+      flower(e.x, e.y, r0, alpha); bead(e.x + ux * r0 * 2.3, e.y + uy * r0 * 2.3, r0 * 0.45, ang + Math.PI / 2, alpha); pearl(e.x + ux * r0 * 3.9, e.y + uy * r0 * 3.9, r0 * 1.55, alpha);
     }
   }
+
+  // ── gold sparkle burst for the royal opening
+  let sparks = [];
+  function burst() {
+    const n = reduced() ? 0 : 90;
+    sparks = Array.from({ length: n }, () => {
+      const a = Math.random() * Math.PI * 2, v = (0.25 + Math.random() * 0.9) * Math.max(W, H) * 0.9;
+      return { x: W / 2 + (Math.random() - 0.5) * 20, y: H * (0.3 + Math.random() * 0.4), vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7 - H * 0.15, r: 1 + Math.random() * 2.6, life: 0, max: 1.2 + Math.random() * 1.1, tw: Math.random() * 6 };
+    });
+  }
+  function renderSparks(dt) {
+    fx.setTransform(k, 0, 0, k, 0, 0); fx.clearRect(0, 0, W, H);
+    if (!sparks.length) return;
+    fx.globalCompositeOperation = 'lighter';
+    sparks.forEach((s) => {
+      s.life += dt; s.vx *= 0.985; s.vy = s.vy * 0.985 + H * 0.12 * dt; s.x += s.vx * dt; s.y += s.vy * dt;
+      const f = Math.max(0, 1 - s.life / s.max), a = f * (0.6 + 0.4 * Math.sin(s.life * 18 + s.tw));
+      const g = fx.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.r * 4);
+      g.addColorStop(0, `rgba(255,250,225,${a})`); g.addColorStop(0.35, `rgba(255,214,140,${0.6 * a})`); g.addColorStop(1, 'rgba(255,200,120,0)');
+      fx.fillStyle = g; fx.beginPath(); fx.arc(s.x, s.y, s.r * 4, 0, 6.283); fx.fill();
+    });
+    sparks = sparks.filter((s) => s.life < s.max);
+  }
+
   function loop(now) {
     if (!running) return;
     const dt = Math.min(1 / 30, (now - last) / 1000 || 1 / 60); last = now;
-    step(dt); render();
+    step(dt); renderRopes(); renderSparks(dt);
     raf = requestAnimationFrame(loop);
   }
   const start = () => { if (running) return; running = true; last = performance.now(); raf = requestAnimationFrame(loop); };
   const stop = () => { running = false; cancelAnimationFrame(raf); };
 
-  // ── opening the curtain
+  // ── the royal opening
   function open() {
     if (state !== 'closed') return;
     state = 'opening';
+    app.busy = true;
     tip.hide();
-    audio.play('swoosh'); audio.play('clink', { volume: 0.6 });
-    ropes.forEach((r) => r.pts.forEach((p, i) => { p.py += (i / N) * 24; p.px += (Math.random() - 0.5) * 16; }));
-    const d = config.timings.curtainOpen;
-    const tl = gsap.timeline({ onComplete: () => { state = 'open'; stop(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); scene.onOpened && scene.onOpened(); } });
-    if (reduced()) tl.to([...halves, seamShade], { opacity: 0, duration: 0.8 });
-    else {
-      tl.to(halves[0], { x: -W * 0.56, scaleX: 0.75, opacity: 0, duration: d, ease: 'power3.inOut' }, 0);
-      tl.to(halves[1], { x: W * 0.56, scaleX: 0.75, opacity: 0, duration: d, ease: 'power3.inOut' }, 0);
-      tl.to(halves[0], { keyframes: [{ skewY: 1.4, duration: d * 0.3 }, { skewY: -0.8, duration: d * 0.3 }, { skewY: 0, duration: d * 0.4 }] }, 0);
-      tl.to(halves[1], { keyframes: [{ skewY: -1.4, duration: d * 0.3 }, { skewY: 0.8, duration: d * 0.3 }, { skewY: 0, duration: d * 0.4 }] }, 0);
-      tl.to(seamShade, { opacity: 0, duration: d * 0.3 }, 0);
+    start();
+    audio.play('clink', { volume: 0.6 });
+    audio.swell(1.45, 3200);
+    ropes.forEach((r) => r.pts.forEach((p, i) => { p.py += (i / N) * 30; p.px += (Math.random() - 0.5) * 18; }));
+    scene.onOpening && scene.onOpening();
+    const d = reduced() ? 0.8 : 2.4;
+    const tl = gsap.timeline({ onComplete: () => {
+      state = 'open'; app.busy = false;
+      gsap.delayedCall(1.4, () => { if (state === 'open') { stop(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); fx.setTransform(1, 0, 0, 1, 0, 0); fx.clearRect(0, 0, fxCanvas.width, fxCanvas.height); } });
+      scene.onOpened && scene.onOpened();
+    } });
+    if (reduced()) {
+      tl.to([...halves, seam], { opacity: 0, duration: d });
+    } else {
+      // a breath of anticipation, then a golden line of light splits the seam
+      tl.to(halves, { scaleY: 1.012, duration: 0.3, ease: 'sine.out' }, 0);
+      tl.to(seam, { opacity: 1, duration: 0.35, ease: 'sine.out' }, 0.2);
+      tl.call(() => { audio.play('shimmer', { volume: 0.7 }); audio.play('swoosh'); }, null, 0.3);
+      // the drapes sweep up and aside, gathering towards the corners like stage curtains being drawn
+      tl.to(halves[0], { x: -W * 0.62, y: -H * 0.04, scaleX: 0.42, scaleY: 1.0, rotation: -3, duration: d * 0.8, ease: 'power3.inOut' }, 0.45);
+      tl.to(halves[1], { x: W * 0.62, y: -H * 0.04, scaleX: 0.42, scaleY: 1.0, rotation: 3, duration: d * 0.8, ease: 'power3.inOut' }, 0.45);
+      tl.to(halves, { keyframes: [{ skewY: (i) => (i ? -1.6 : 1.6), duration: d * 0.25 }, { skewY: (i) => (i ? 1 : -1), duration: d * 0.25 }, { skewY: 0, duration: d * 0.3 }], ease: 'sine.inOut' }, 0.45);
+      tl.to(halves.map((h) => h.fold), { opacity: 1, duration: d * 0.4 }, 0.5);
+      tl.to(seam, { opacity: 0, scaleX: 30, duration: 0.8, ease: 'power2.out' }, 0.6);
+      tl.fromTo(light, { opacity: 0, scale: 0.4 }, { opacity: 1, scale: 1.25, duration: 0.9, ease: 'power2.out' }, 0.5);
+      tl.call(burst, null, 0.55);
+      tl.to(light, { opacity: 0, duration: 1.2, ease: 'sine.inOut' }, 1.5);
+      tl.to(halves, { opacity: 0, duration: 0.6 }, d * 0.8);
     }
-    tl.to({ a: 1 }, { a: 0, duration: 0.7, onUpdate() { alpha = this.targets()[0].a; } }, d * 0.25);
+    tl.to({ a: 1, p: pinY }, { a: 0, p: pinY - H * 0.2, duration: 0.9, onUpdate() { const t0 = this.targets()[0]; alpha = t0.a; pinY = t0.p; } }, 0.35);
   }
   function autoPull() {
     if (state !== 'closed' || !ropes.length) return;
+    start();
     const e = ends()[0]; grab = { dx: 0, y: e.y };
-    gsap.to(grab, { y: e.y + H * 0.35, duration: 0.4, ease: 'power2.inOut', onComplete: () => { grab = null; open(); } });
+    gsap.to(grab, { y: e.y + H * 0.16, duration: 0.45, ease: 'power2.inOut', onComplete: () => { grab = null; open(); } });
   }
 
-  // gestures routed from the column: pulling the strings
   let gmode = null;
-  const local = (e) => { const r = root.getBoundingClientRect(), f = document.getElementById('frame').getBoundingClientRect(); return { x: e.x + f.left - r.left, y: e.y + f.top - r.top, cx: e.x + f.left, cy: e.y + f.top }; };
   const scene = {
     id: 6, root, rig: root, cam: root, backdrop: 's6', tip,
-    layoutBand,
+    layout,
     get state() { return state; },
-    claim(e) {
-      const p = local(e);
-      if (p.y < 0 || p.y > H) return null;
-      if (state === 'closed' && Math.abs(p.x - W / 2) < W * 0.24) { gmode = 'pull'; const en = ends()[0]; grab = { dx: 0, y: en.y, y0: en.y }; tip.hide(); return 'pull'; }
-      return null;
-    },
+    // any drag on the closed curtain pulls the strings
+    claim() { if (state !== 'closed' || !ropes.length) return null; gmode = 'pull'; const en = ends()[0]; grab = { dx: 0, y: en.y, y0: en.y }; start(); tip.hide(); return 'curtain'; },
     gesture: {
-      move(dx, dy, e) {
-        if (gmode === 'pull' && grab) { const d = Math.max(0, dy); grab.dx = dx * 0.15; grab.y = grab.y0 + d / (1 + d / (H * 1.2)); }
-      },
+      move(dx, dy) { if (gmode === 'pull' && grab) { const d = Math.max(0, dy); grab.dx = dx * 0.15; grab.y = grab.y0 + d / (1 + d / (H * 0.6)); } },
       end(dx, dy) {
-        if (gmode === 'pull') {
-          grab = null;
-          if (Math.max(0, dy) > Math.max(60, H * 0.32) || Math.hypot(dx, dy) < 10) open();
-          else { audio.play('clink', { volume: 0.5 }); tip.show(0.6); }
-        }
-        gmode = null;
+        if (gmode !== 'pull') return;
+        gmode = null; grab = null;
+        if (Math.max(0, dy) > H * 0.16 || Math.hypot(dx, dy) < 10) open();
+        else if (dy < -60 && Math.abs(dy) > Math.abs(dx)) { tip.show(0.5); app.column.go('top'); }   // pushed up: scroll back
+        else { audio.play('clink', { volume: 0.5 }); tip.show(0.8); }
       },
-    },
-    tapAt(x, y) {
-      const r = root.getBoundingClientRect(), f = document.getElementById('frame').getBoundingClientRect();
-      const ly = y + f.top - r.top;
-      if (ly < 0 || ly > H) return;
-      if (state === 'closed') autoPull();
     },
     activate() { if (state === 'closed') autoPull(); },
     tasselPos() { const r = root.getBoundingClientRect(), f = document.getElementById('frame').getBoundingClientRect(); const e = ends()[0] || { x: W / 2, y: H / 2 }; return { x: r.left - f.left + e.x, y: r.top - f.top + e.y + 10, state }; },
-    setVisible(v) { if (v && state === 'closed') start(); else if (!v) stop(); },
+    setVisible(v) { if (v && state === 'closed') start(); else if (!v && state !== 'opening') stop(); },
     reset() {
-      state = 'closed'; stop(); grab = null; alpha = 1;
-      gsap.killTweensOf([...halves, seamShade]);
-      gsap.set(halves, { x: 0, scaleX: 1, skewY: 0, opacity: 1 }); gsap.set(seamShade, { opacity: 1 });
+      state = 'closed'; stop(); grab = null; alpha = 1; pinY = -6; sparks = [];
+      gsap.killTweensOf([...halves, seam, light, ...halves.map((h) => h.fold)]);
+      gsap.set(halves, { x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0, skewY: 0, opacity: 1 });
+      gsap.set(halves.map((h) => h.fold), { opacity: 0 });
+      gsap.set([seam, light], { opacity: 0, scale: 1, scaleX: 1 });
+      root.style.visibility = '';
       if (W) initRopes();
       tip.set(0);
     },
-    settle() { // curtain already open (going back to this point)
-      scene.reset();
-      gsap.set(halves, { opacity: 0 }); gsap.set(seamShade, { opacity: 0 });
-      state = 'open'; alpha = 0;
-    },
-    enter() {},
+    settle() { scene.reset(); gsap.set(halves, { opacity: 0 }); state = 'open'; alpha = 0; },
+    enter() {}, showBack() {},
     leave() { stop(); tip.set(0); },
-    showBack() {},
     isNext: () => false, isPrev: () => false,
   };
   return scene;
