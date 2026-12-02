@@ -80,31 +80,44 @@ export function createS6(app) {
       }
     }
   }
+  // a glossy champagne pearl (styled after the reference strands)
   function pearl(x, y, r, a) {
-    ctx.fillStyle = `rgba(70,40,25,${0.22 * a})`; ctx.beginPath(); ctx.ellipse(x + r * 0.15, y + r * 0.32, r * 0.98, r * 0.92, 0, 0, 6.283); ctx.fill();
-    const g = ctx.createRadialGradient(x - r * 0.32, y - r * 0.36, r * 0.05, x, y, r);
-    g.addColorStop(0, `rgba(255,252,246,${a})`); g.addColorStop(0.38, `rgba(247,232,214,${a})`); g.addColorStop(0.78, `rgba(226,196,166,${a})`); g.addColorStop(1, `rgba(178,138,104,${a})`);
+    ctx.fillStyle = `rgba(80,45,25,${0.24 * a})`;
+    ctx.beginPath(); ctx.ellipse(x + r * 0.12, y + r * 0.3, r * 0.98, r * 0.94, 0, 0, 6.283); ctx.fill();
+    const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.04, x, y, r);
+    g.addColorStop(0, `rgba(255,253,248,${a})`); g.addColorStop(0.25, `rgba(251,239,227,${a})`);
+    g.addColorStop(0.6, `rgba(236,210,187,${a})`); g.addColorStop(0.86, `rgba(207,169,138,${a})`); g.addColorStop(1, `rgba(167,127,98,${a})`);
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill();
-    ctx.fillStyle = `rgba(255,255,255,${0.85 * a})`; ctx.beginPath(); ctx.ellipse(x - r * 0.36, y - r * 0.4, r * 0.2, r * 0.13, -0.6, 0, 6.283); ctx.fill();
+    // warm pink iridescence and a soft bounce light on the lower side
+    const t = ctx.createRadialGradient(x + r * 0.3, y + r * 0.38, 0, x + r * 0.3, y + r * 0.38, r * 0.75);
+    t.addColorStop(0, `rgba(255,222,206,${0.42 * a})`); t.addColorStop(1, 'rgba(255,222,206,0)');
+    ctx.fillStyle = t; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill();
+    // crisp specular highlight
+    ctx.fillStyle = `rgba(255,255,255,${0.9 * a})`;
+    ctx.beginPath(); ctx.ellipse(x - r * 0.38, y - r * 0.42, r * 0.26, r * 0.16, -0.65, 0, 6.283); ctx.fill();
+    ctx.fillStyle = `rgba(255,255,255,${0.55 * a})`;
+    ctx.beginPath(); ctx.arc(x + r * 0.28, y + r * 0.46, r * 0.08, 0, 6.283); ctx.fill();
   }
   function bead(x, y, r, ang, a) {
     ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
     const g = ctx.createLinearGradient(-r, 0, r, 0); g.addColorStop(0, `rgba(140,98,40,${a})`); g.addColorStop(0.45, `rgba(246,218,150,${a})`); g.addColorStop(1, `rgba(150,105,45,${a})`);
     ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 0, r, r * 0.6, 0, 0, 6.283); ctx.fill(); ctx.restore();
   }
+  // pearl rosette: six petal pearls around a centre pearl
   function flower(x, y, r, a) {
-    for (let i = 0; i < 4; i++) { const tt = (i / 4) * 6.283 + 0.785; pearl(x + Math.cos(tt) * r * 1.05, y + Math.sin(tt) * r * 1.05, r * 0.78, a); }
-    pearl(x, y, r * 0.72, a); bead(x, y, r * 0.3, 0, a);
+    for (let i = 0; i < 6; i++) { const tt = (i / 6) * 6.283 - Math.PI / 2; pearl(x + Math.cos(tt) * r * 1.12, y + Math.sin(tt) * r * 1.12, r * 0.6, a); }
+    pearl(x, y, r * 0.64, a);
   }
-  const PATTERN = [0.75, 'g', 1.15, 'g', 0.75, 'g', 0.75, 'g', 'F', 'g', 0.75, 'g', 1.3, 'g', 0.75, 'g', 0.95, 'g', 'F', 'g'];
+  // strand rhythm, top to bottom (radius multipliers); 'g' = thin gold spacer, 'F' = pearl rosette
+  const PATTERN = ['F', 'g', 1.05, 'g', 0.55, 0.55, 'g', 1.25, 'g', 0.55, 'g', 'F', 'g', 1.25, 'g', 0.55, 0.55, 'g', 1.15, 'g', 0.6, 'g'];
   function renderRopes() {
     ctx.setTransform(k, 0, 0, k, 0, 0); ctx.clearRect(0, 0, W, H);
     if (alpha <= 0 || !ropes.length) return;
-    const r0 = Math.max(6, Math.min(W * 0.025, 13));
-    const sizeOf = (it) => (it === 'g' ? r0 * 0.34 : it === 'F' ? r0 * 1.75 : r0 * it);
+    const r0 = Math.max(6.5, Math.min(W * 0.026, 13));
+    const sizeOf = (it) => (it === 'g' ? r0 * 0.22 : it === 'F' ? r0 * 1.75 : r0 * it);
     for (const rp of ropes) {
       const pts = rp.pts;
-      ctx.strokeStyle = `rgba(214,182,128,${0.7 * alpha})`; ctx.lineWidth = 1.2;
+      ctx.strokeStyle = `rgba(206,170,112,${0.75 * alpha})`; ctx.lineWidth = 1.3;
       ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); for (const p of pts) ctx.lineTo(p.x, p.y); ctx.stroke();
       const cum = [0]; for (let i = 1; i < N; i++) cum[i] = cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
       const total = cum[N - 1] - r0 * 1.2;
@@ -114,11 +127,11 @@ export function createS6(app) {
         const a = pts[j - 1], b = pts[j], tt = (pos - cum[j - 1]) / ((cum[j] - cum[j - 1]) || 1);
         const x = a.x + (b.x - a.x) * tt, y = a.y + (b.y - a.y) * tt, ang = Math.atan2(b.y - a.y, b.x - a.x) + Math.PI / 2;
         const it = PATTERN[idx % PATTERN.length];
-        if (it === 'g') bead(x, y, r0 * 0.34, ang, alpha); else if (it === 'F') flower(x, y, r0 * 0.95, alpha); else pearl(x, y, r0 * it, alpha);
+        if (it === 'g') bead(x, y, r0 * 0.3, ang, alpha); else if (it === 'F') flower(x, y, r0, alpha); else pearl(x, y, r0 * it, alpha);
         pos += sizeOf(it) + sizeOf(PATTERN[(idx + 1) % PATTERN.length]);
       }
       const e = pts[N - 1], p = pts[N - 2]; const ang = Math.atan2(e.y - p.y, e.x - p.x), ux = Math.cos(ang), uy = Math.sin(ang);
-      flower(e.x, e.y, r0, alpha); bead(e.x + ux * r0 * 2.3, e.y + uy * r0 * 2.3, r0 * 0.45, ang + Math.PI / 2, alpha); pearl(e.x + ux * r0 * 3.9, e.y + uy * r0 * 3.9, r0 * 1.55, alpha);
+      flower(e.x, e.y, r0, alpha); bead(e.x + ux * r0 * 1.95, e.y + uy * r0 * 1.95, r0 * 0.3, ang + Math.PI / 2, alpha); pearl(e.x + ux * r0 * 2.75, e.y + uy * r0 * 2.75, r0 * 0.6, alpha); pearl(e.x + ux * r0 * 4.45, e.y + uy * r0 * 4.45, r0 * 1.35, alpha);
     }
   }
 

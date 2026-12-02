@@ -72,7 +72,7 @@ export default {
       brideParents: '( D/O ASMA & YUSUF BATLIWALA )',
       hint: 'Scroll',
     },
-    s6: { hint: 'Pull the strings to open' },
+    s6: { hint: 'Pull the pearls to reveal the date' },
     s7: {
       inshallah: 'Inshallah on',
       day: 25,
